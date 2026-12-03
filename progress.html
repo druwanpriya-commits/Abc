@@ -12,14 +12,36 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
         @media print {
-            body * { visibility: hidden; }
-            #printModalContent, #printModalContent * { visibility: visible; }
-            #printModalContent { position: absolute; left: 0; top: 0; width: 100%; }
-            .no-print { display: none !important; }
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body > :not(#printOnlyArea) {
+                display: none !important;
+            }
+            #printOnlyArea {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 16px !important;
+                background: #ffffff !important;
+                box-shadow: none !important;
+            }
+        }
+        #printOnlyArea {
+            display: none;
         }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans pb-12">
+
+    <!-- Dedicated Single-Copy Print Area (Hidden on screen, shown once on print) -->
+    <div id="printOnlyArea"></div>
 
     <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white">
@@ -28,12 +50,12 @@
     </div>
 
     <!-- Clean Report Preview Modal -->
-    <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/75 z-40 flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div class="no-print bg-slate-800 text-white px-6 py-4 flex justify-between items-center">
+            <div class="bg-slate-800 text-white px-6 py-4 flex justify-between items-center">
                 <span class="font-bold text-sm">📄 PDF වාර්තාව (Save as PDF / Print)</span>
                 <div class="flex gap-2">
-                    <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold">
+                    <button onclick="triggerSinglePrint()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold">
                         🖨️ Print / Save as PDF
                     </button>
                     <button onclick="closeReportModal()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
@@ -352,6 +374,15 @@
 
         function closeReportModal() {
             document.getElementById('reportModal').classList.add('hidden');
+            document.getElementById('printOnlyArea').innerHTML = "";
+        }
+
+        function triggerSinglePrint() {
+            const modalHtml = document.getElementById('printModalContent').innerHTML;
+            document.getElementById('printOnlyArea').innerHTML = modalHtml;
+            setTimeout(() => {
+                window.print();
+            }, 100);
         }
 
         async function fetchDataFromSheet() {
