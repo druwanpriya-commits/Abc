@@ -8,17 +8,41 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- html2pdf.js for PDF Generation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- HTML5 QR Code Library -->
     <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #printModalContent, #printModalContent * { visibility: visible; }
+            #printModalContent { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+        }
+    </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans pb-12">
 
     <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-white">
+    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white">
         <div class="w-12 h-12 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin mb-3"></div>
         <p id="loadingText" class="font-semibold text-sm">Google Sheet සමඟ දත්ත සම්බන්ධ වෙමින් පවතී...</p>
+    </div>
+
+    <!-- Clean Report Preview Modal -->
+    <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/75 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="no-print bg-slate-800 text-white px-6 py-4 flex justify-between items-center">
+                <span class="font-bold text-sm">📄 PDF වාර්තාව (Save as PDF / Print)</span>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold">
+                        🖨️ Print / Save as PDF
+                    </button>
+                    <button onclick="closeReportModal()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                        ✕ වසන්න
+                    </button>
+                </div>
+            </div>
+            <div id="printModalContent" class="p-8 overflow-y-auto bg-white text-slate-900 space-y-6"></div>
+        </div>
     </div>
 
     <!-- Header -->
@@ -26,7 +50,7 @@
         <div class="max-w-7xl mx-auto px-6 flex flex-wrap justify-between items-center gap-4">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">ආයතන ශිෂ්‍ය ප්‍රගති පාලන පද්ධතිය</h1>
-                <p class="text-indigo-200 text-sm">Cloud Connected Student Progress & Analytics (Google Sheets Sync)</p>
+                <p class="text-indigo-200 text-sm">Cloud Connected Student Progress & Analytics (Compact Google Sheets Sync)</p>
             </div>
             <button onclick="fetchDataFromSheet()" class="bg-indigo-500 hover:bg-indigo-400 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow flex items-center gap-2">
                 🔄 Refresh Data
@@ -34,197 +58,282 @@
         </div>
     </header>
 
-    <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        <!-- Left Panel: Input Forms -->
-        <div class="space-y-6">
-            
-            <!-- Add Student -->
-            <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
-                <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">1. නව ළමයෙකු ඇතුළත් කිරීම</h2>
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය (Institute Name)</label>
-                        <input type="text" id="stuInstitute" placeholder="උදා: Success A/L Institute" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය (Grade / Class)</label>
-                        <select id="stuGrade" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                            <option value="Grade 6">Grade 6</option>
-                            <option value="Grade 7">Grade 7</option>
-                            <option value="Grade 8">Grade 8</option>
-                            <option value="Grade 9">Grade 9</option>
-                            <option value="Grade 10">Grade 10</option>
-                            <option value="Grade 11">Grade 11</option>
-                            <option value="Grade 12">Grade 12</option>
-                            <option value="Grade 13">Grade 13</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍ය ID (උදා: STU001)</label>
-                        <input type="text" id="stuId" placeholder="STU001" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">සම්පූර්ණ නම</label>
-                        <input type="text" id="stuName" placeholder="නම ඇතුළත් කරන්න" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                    </div>
-                    <button onclick="addStudent()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-semibold shadow">Google Sheet එකට සුරකින්න</button>
-                </div>
-            </div>
+    <div class="max-w-7xl mx-auto px-6 space-y-8">
 
-            <!-- Add Exam Marks -->
-            <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
-                <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">2. ලකුණු ඇතුළත් කිරීම</h2>
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය තෝරන්න</label>
-                        <select id="marksInstSelect" onchange="updateMarksGradeDropdown(); filterStudentsForMarks();" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500 bg-indigo-50/50">
-                            <option value="">-- ආයතනය තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය තෝරන්න</label>
-                        <select id="marksGradeSelect" onchange="filterStudentsForMarks()" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500 bg-indigo-50/50">
-                            <option value="">-- ශ්‍රේණිය තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍යයා තෝරන්න</label>
-                        <select id="marksStuSelect" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                            <option value="">-- ළමයා තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">විභාගය / පරීක්ෂණය</label>
-                        <input type="text" id="examName" placeholder="උදා: ජනවාරි පරීක්ෂණය" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ලකුණ (0-100)</label>
-                        <input type="number" id="examScore" placeholder="85" min="0" max="100" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                    </div>
-                    <button onclick="addMarks()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-semibold shadow">ලකුණු Save කරන්න</button>
+        <!-- Performance Tier Filter (3 Colors) & Tier PDF -->
+        <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200 space-y-5">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-indigo-950">📊 ශිෂ්‍ය ලකුණු මට්ටම් වර්ගීකරණය (හොඳම / මධ්‍යම / දුර්වල)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">වර්ණ බොත්තම් Touch/Click කර අදාළ කාණ්ඩයේ ළමයින් වෙන වෙනම බලන්න හෝ සියලු මට්ටම් PDF ලෙස ලබාගන්න.</p>
                 </div>
-            </div>
-
-            <!-- Live Camera QR Scanner & Quick Search -->
-            <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
-                <h2 class="text-lg font-bold mb-2 border-b pb-2 text-indigo-900">3. Quick QR / ID Search</h2>
-                <p class="text-xs text-slate-500 mb-3">Camera එකෙන් QR Scan කර හෝ ID එක Type කර Profile එක ඉක්මනින් Open කරගන්න.</p>
-                
-                <button onclick="startQRScanner()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-lg text-sm font-semibold mb-3 flex justify-center items-center gap-2 shadow">
-                    📷 Scan QR via Camera
+                <button onclick="downloadTierPDF()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow transition">
+                    📥 ලකුණු මට්ටම් PDF / Print
                 </button>
-                
-                <div id="qrScannerContainer" class="hidden mb-3 border-2 border-dashed border-slate-400 p-2 rounded-xl bg-slate-50 text-center">
-                    <div id="reader" class="w-full"></div>
-                    <button onclick="stopQRScanner()" class="mt-2 bg-red-500 hover:bg-red-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Camera Close කරන්න</button>
-                </div>
-
-                <div class="flex gap-2 border-t pt-3">
-                    <input type="text" id="qrInput" placeholder="Enter Student ID" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm">
-                    <button onclick="searchByQR()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow">Open</button>
-                </div>
             </div>
 
-        </div>
-
-        <!-- Right Panel: Dashboard & Analytics -->
-        <div class="lg:col-span-2 space-y-6">
-            
-            <!-- Select Student Header -->
-            <div class="bg-white p-5 rounded-2xl shadow-lg border border-slate-200 space-y-3">
-                <span class="font-semibold text-slate-700 text-sm block">ප්‍රගති වාර්තාව බැලීම සඳහා තෝරන්න:</span>
-                
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <select id="filterViewInst" onchange="updateViewGradeDropdown(); filterStudentsForView();" class="border border-slate-300 p-2.5 rounded-lg text-sm bg-indigo-50/50 focus:outline-indigo-500">
+            <!-- Filter Selects for Tier View -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය</label>
+                    <select id="tierInstSelect" onchange="updateTierGrades(); renderTierSection();" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm bg-slate-50">
                         <option value="">-- සියලු ආයතන --</option>
                     </select>
-
-                    <select id="filterViewGrade" onchange="filterStudentsForView()" class="border border-slate-300 p-2.5 rounded-lg text-sm bg-indigo-50/50 focus:outline-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය</label>
+                    <select id="tierGradeSelect" onchange="renderTierSection();" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm bg-slate-50">
                         <option value="">-- සියලු ශ්‍රේණි --</option>
                     </select>
-
-                    <select id="viewStuSelect" onchange="loadStudentDashboard()" class="border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
-                        <option value="">-- ශිෂ්‍යයෙකු තෝරන්න --</option>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-slate-600">ගණනය කරන ආකාරය</label>
+                    <select id="tierMetricSelect" onchange="renderTierSection();" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm bg-slate-50">
+                        <option value="avg">සාමාන්‍ය ලකුණ (Average Score)</option>
+                        <option value="latest">අවසන් පරීක්ෂණ ලකුණ (Latest Score)</option>
                     </select>
                 </div>
             </div>
 
-            <!-- Alert Box -->
-            <div id="alertBox" class="hidden bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-xl shadow">
-                <p class="font-bold">⚠️ විශේෂ අවධානය යොමු කළ යුතුයි!</p>
-                <p class="text-sm">මෙම ශිෂ්‍යයා අවසන් පරීක්ෂණ කිහිපයේදීම ලකුණු 40 ට වඩා අඩුවෙන් (Fail) ලබාගෙන ඇත.</p>
-            </div>
-
-            <!-- Report Content Area (Target for PDF) -->
-            <div id="reportArea" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 space-y-6">
-                
-                <!-- Student Header Info -->
-                <div class="flex justify-between items-start border-b pb-4">
-                    <div>
-                        <h2 id="dispStuName" class="text-2xl font-bold text-slate-800">තොරතුරු තෝරා නැත</h2>
-                        <p id="dispStuDetails" class="text-sm text-slate-500 mt-1">Institute: - | Class: - | ID: -</p>
-                    </div>
-                    <div id="gradeBadge" class="px-4 py-1.5 bg-slate-100 border border-slate-200 text-slate-700 rounded-full font-bold text-sm shadow-sm">
-                        Grade: N/A
-                    </div>
-                </div>
-
-                <!-- Charts Section -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                        <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">ලකුණු ඉදිරියට යාම (Trend)</h3>
-                        <div class="relative w-full h-56">
-                            <canvas id="lineChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                        <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">Student Score vs Class Average</h3>
-                        <div class="relative w-full h-56">
-                            <canvas id="barChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Marks Table -->
-                <div>
-                    <h3 class="text-sm font-bold text-slate-700 mb-3">පරීක්ෂණ ලකුණු සටහන</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden">
-                            <thead>
-                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
-                                    <th class="p-3 border border-slate-200">විභාගය</th>
-                                    <th class="p-3 border border-slate-200">ලකුණ</th>
-                                    <th class="p-3 border border-slate-200">Grade</th>
-                                    <th class="p-3 border border-slate-200">පන්තියේ සාමාන්‍යය</th>
-                                </tr>
-                            </thead>
-                            <tbody id="marksTableBody">
-                                <tr><td colspan="4" class="p-6 text-center text-slate-400">තවම දත්ත ඇතුළත් කර නැත.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- PDF Download Button -->
-            <div class="text-right">
-                <button onclick="downloadPDF()" class="bg-slate-900 hover:bg-black text-white px-8 py-3 rounded-xl font-semibold text-sm shadow-lg transition">
-                    📄 Progress Report Card (PDF) Download
+            <!-- 3 Color Buttons + All Button -->
+            <div class="flex flex-wrap gap-3">
+                <button id="btn-high" onclick="setActiveTier('high')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-600 text-white shadow transition flex items-center justify-center gap-2">
+                    🟢 හොඳම (75+) <span id="count-high" class="bg-white/20 px-2 py-0.5 rounded-full text-xs">0</span>
+                </button>
+                <button id="btn-mid" onclick="setActiveTier('mid')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow transition flex items-center justify-center gap-2">
+                    🟡 මධ්‍යම (40–74) <span id="count-mid" class="bg-amber-200/70 px-2 py-0.5 rounded-full text-xs">0</span>
+                </button>
+                <button id="btn-low" onclick="setActiveTier('low')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-50 text-rose-800 hover:bg-rose-100 shadow transition flex items-center justify-center gap-2">
+                    🔴 දුර්වල (&lt;40) <span id="count-low" class="bg-rose-200/70 px-2 py-0.5 rounded-full text-xs">0</span>
+                </button>
+                <button id="btn-all" onclick="setActiveTier('all')" class="py-3 px-4 rounded-xl font-bold text-sm border-2 border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                    සියල්ල
                 </button>
             </div>
 
+            <!-- Interactive Filtered List for Selected Button -->
+            <div id="tierInteractiveList" class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-600 text-xs uppercase">
+                                <th class="py-2 px-3">#</th>
+                                <th class="py-2 px-3">ID</th>
+                                <th class="py-2 px-3">නම</th>
+                                <th class="py-2 px-3">ආයතනය & ශ්‍රේණිය</th>
+                                <th class="py-2 px-3">ලකුණ</th>
+                                <th class="py-2 px-3">මට්ටම</th>
+                                <th class="py-2 px-3">Profile</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tierTableBody">
+                            <tr><td colspan="7" class="py-6 text-center text-slate-400">දත්ත පූරණය වෙමින්...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
+        <!-- MAIN GRID: Entry Forms & Individual Student Dashboard -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: Input Forms -->
+            <div class="space-y-6">
+                
+                <!-- Add Student -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
+                    <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">1. නව ළමයෙකු ඇතුළත් කිරීම</h2>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය (Institute Name)</label>
+                            <input type="text" id="stuInstitute" placeholder="උදා: Success A/L Institute" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය (Grade / Class)</label>
+                            <select id="stuGrade" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                                <option value="Grade 6">Grade 6</option>
+                                <option value="Grade 7">Grade 7</option>
+                                <option value="Grade 8">Grade 8</option>
+                                <option value="Grade 9">Grade 9</option>
+                                <option value="Grade 10">Grade 10</option>
+                                <option value="Grade 11">Grade 11</option>
+                                <option value="Grade 12">Grade 12</option>
+                                <option value="Grade 13">Grade 13</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍ය ID (උදා: STU001)</label>
+                            <input type="text" id="stuId" placeholder="STU001" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">සම්පූර්ණ නම</label>
+                            <input type="text" id="stuName" placeholder="නම ඇතුළත් කරන්න" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        </div>
+                        <button onclick="addStudent()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg text-sm font-semibold shadow">Google Sheet එකට සුරකින්න</button>
+                    </div>
+                </div>
+
+                <!-- Add Exam Marks (Select Saved Lesson OR Type Custom) -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
+                    <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">2. ලකුණු ඇතුළත් කිරීම</h2>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය තෝරන්න</label>
+                            <select id="marksInstSelect" onchange="updateMarksGradeDropdown(); filterStudentsForMarks();" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500 bg-indigo-50/50">
+                                <option value="">-- ආයතනය තෝරන්න --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය තෝරන්න</label>
+                            <select id="marksGradeSelect" onchange="filterStudentsForMarks()" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500 bg-indigo-50/50">
+                                <option value="">-- ශ්‍රේණිය තෝරන්න --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍යයා තෝරන්න</label>
+                            <select id="marksStuSelect" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                                <option value="">-- ළමයා තෝරන්න --</option>
+                            </select>
+                        </div>
+
+                        <!-- Saved Lessons Quick Dropdown + Custom Type Input -->
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">කලින් සේව් කළ පාඩම් / විභාග වලින් තෝරන්න</label>
+                            <select id="savedExamDropdown" onchange="applySavedExamName()" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500 bg-amber-50/50">
+                                <option value="">-- සේව් වූ පාඩමක් තෝරන්න (හෝ පහළින් ටයිප් කරන්න) --</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">පාඩම / විභාගයේ නම (තෝරන්න හෝ අලුතින් Type කරන්න)</label>
+                            <input type="text" id="examName" placeholder="උදා: 1 පාඩම හෝ 1 වාර විභාගය" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1 text-slate-600">ලකුණ (0-100)</label>
+                            <input type="number" id="examScore" placeholder="85" min="0" max="100" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        </div>
+                        <button onclick="addMarks()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-semibold shadow">ලකුණු Save කරන්න</button>
+                    </div>
+                </div>
+
+                <!-- Live Camera QR Scanner & Quick Search -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
+                    <h2 class="text-lg font-bold mb-2 border-b pb-2 text-indigo-900">3. Quick QR / ID Search</h2>
+                    <p class="text-xs text-slate-500 mb-3">Camera එකෙන් QR Scan කර හෝ ID එක Type කර Profile එක ඉක්මනින් Open කරගන්න.</p>
+                    
+                    <button onclick="startQRScanner()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2.5 rounded-lg text-sm font-semibold mb-3 flex justify-center items-center gap-2 shadow">
+                        📷 Scan QR via Camera
+                    </button>
+                    
+                    <div id="qrScannerContainer" class="hidden mb-3 border-2 border-dashed border-slate-400 p-2 rounded-xl bg-slate-50 text-center">
+                        <div id="reader" class="w-full"></div>
+                        <button onclick="stopQRScanner()" class="mt-2 bg-red-500 hover:bg-red-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold">Camera Close කරන්න</button>
+                    </div>
+
+                    <div class="flex gap-2 border-t pt-3">
+                        <input type="text" id="qrInput" placeholder="Enter Student ID" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm">
+                        <button onclick="searchByQR()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow">Open</button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Panel: Dashboard & Analytics -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Select Student Header -->
+                <div class="bg-white p-5 rounded-2xl shadow-lg border border-slate-200 space-y-3">
+                    <span class="font-semibold text-slate-700 text-sm block">තනි ශිෂ්‍යයෙකුගේ ප්‍රගති වාර්තාව බැලීමට තෝරන්න:</span>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <select id="filterViewInst" onchange="updateViewGradeDropdown(); filterStudentsForView();" class="border border-slate-300 p-2.5 rounded-lg text-sm bg-indigo-50/50 focus:outline-indigo-500">
+                            <option value="">-- සියලු ආයතන --</option>
+                        </select>
+
+                        <select id="filterViewGrade" onchange="filterStudentsForView()" class="border border-slate-300 p-2.5 rounded-lg text-sm bg-indigo-50/50 focus:outline-indigo-500">
+                            <option value="">-- සියලු ශ්‍රේණි --</option>
+                        </select>
+
+                        <select id="viewStuSelect" onchange="loadStudentDashboard()" class="border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                            <option value="">-- ශිෂ්‍යයෙකු තෝරන්න --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Alert Box -->
+                <div id="alertBox" class="hidden bg-red-50 border-l-4 border-red-500 text-red-700 p-4 rounded-xl shadow">
+                    <p class="font-bold">⚠️ විශේෂ අවධානය යොමු කළ යුතුයි!</p>
+                    <p class="text-sm">මෙම ශිෂ්‍යයා අවසන් පරීක්ෂණ කිහිපයේදීම ලකුණු 40 ට වඩා අඩුවෙන් (Fail) ලබාගෙන ඇත.</p>
+                </div>
+
+                <!-- Report Content Area -->
+                <div id="reportArea" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 space-y-6">
+                    
+                    <div class="flex justify-between items-start border-b pb-4">
+                        <div>
+                            <h2 id="dispStuName" class="text-2xl font-bold text-slate-800">තොරතුරු තෝරා නැත</h2>
+                            <p id="dispStuDetails" class="text-sm text-slate-500 mt-1">Institute: - | Class: - | ID: -</p>
+                        </div>
+                        <div id="gradeBadge" class="px-4 py-1.5 bg-slate-100 border border-slate-200 text-slate-700 rounded-full font-bold text-sm shadow-sm">
+                            Grade: N/A
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">ලකුණු ඉදිරියට යාම (Trend)</h3>
+                            <div class="relative w-full h-56">
+                                <canvas id="lineChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">Student Score vs Class Average</h3>
+                            <div class="relative w-full h-56">
+                                <canvas id="barChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-700 mb-3">පරීක්ෂණ ලකුණු සටහන</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                        <th class="p-3 border border-slate-200">විභාගය / පාඩම</th>
+                                        <th class="p-3 border border-slate-200">ලකුණ</th>
+                                        <th class="p-3 border border-slate-200">Grade</th>
+                                        <th class="p-3 border border-slate-200">පන්තියේ සාමාන්‍යය</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="marksTableBody">
+                                    <tr><td colspan="4" class="p-6 text-center text-slate-400">තවම දත්ත ඇතුළත් කර නැත.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- PDF / Print Button -->
+                <div class="text-right">
+                    <button onclick="downloadPDF()" class="bg-slate-900 hover:bg-black text-white px-8 py-3 rounded-xl font-semibold text-sm shadow-lg transition">
+                        📄 Progress Report Card (PDF / Print)
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
     </div>
 
     <script>
-        // Google Apps Script Web App URL
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzcpg2fneD4ws1IMO6swDHNhHca5a5FVpfuHSEhn5A2esoEOzFef3E7hdKnueaTzRYG/exec";
 
         let students = [];
         let marksData = [];
+        let activeTier = "high";
 
         let lineChartInstance = null;
         let barChartInstance = null;
@@ -237,30 +346,54 @@
         function setLoading(isLoading, message = "Google Sheet සමඟ සම්බන්ධ වෙමින්...") {
             const overlay = document.getElementById('loadingOverlay');
             document.getElementById('loadingText').innerText = message;
-            if (isLoading) {
-                overlay.classList.remove('hidden');
-            } else {
-                overlay.classList.add('hidden');
-            }
+            if (isLoading) overlay.classList.remove('hidden');
+            else overlay.classList.add('hidden');
         }
 
-        // Fetch Data from Google Sheets
+        function closeReportModal() {
+            document.getElementById('reportModal').classList.add('hidden');
+        }
+
         async function fetchDataFromSheet() {
             setLoading(true, "Google Sheet වෙතින් දත්ත ලබාගනිමින්...");
             try {
                 const response = await fetch(SCRIPT_URL);
                 const data = await response.json();
+                if (data.error) throw new Error(data.error);
                 students = data.students || [];
                 marksData = data.marks || [];
                 refreshAllDropdowns();
+                refreshSavedLessonsDropdown();
+                renderTierSection();
                 if (document.getElementById('viewStuSelect').value) {
                     loadStudentDashboard();
                 }
             } catch (error) {
                 console.error("Error fetching data:", error);
-                alert("Google Sheet වෙතින් දත්ත ලබාගැනීමේදී දෝෂයක් ඇති විය! Sheets වල නම් (Students, Marks) නිවැරදිදැයි පරීක්ෂා කරන්න.");
+                alert("Google Sheet වෙතින් දත්ත ලබාගැනීමේදී දෝෂයක් ඇති විය! " + (error.message || ""));
             } finally {
                 setLoading(false);
+            }
+        }
+
+        function refreshSavedLessonsDropdown() {
+            const dd = document.getElementById('savedExamDropdown');
+            const currentVal = dd.value;
+            const uniqueExams = [...new Set(marksData.map(m => String(m.exam || "").trim()).filter(Boolean))];
+
+            dd.innerHTML = '<option value="">-- සේව් වූ පාඩමක් තෝරන්න (හෝ පහළින් ටයිප් කරන්න) --</option>';
+            uniqueExams.forEach(ex => {
+                dd.innerHTML += `<option value="${ex}">${ex}</option>`;
+            });
+            if (uniqueExams.includes(currentVal)) {
+                dd.value = currentVal;
+            }
+        }
+
+        function applySavedExamName() {
+            const chosen = document.getElementById('savedExamDropdown').value;
+            if (chosen) {
+                document.getElementById('examName').value = chosen;
             }
         }
 
@@ -289,6 +422,187 @@
             });
             viewInstSelect.value = institutes.includes(currentViewInst) ? currentViewInst : '';
             updateViewGradeDropdown();
+
+            const tierInstSelect = document.getElementById('tierInstSelect');
+            const currentTierInst = tierInstSelect.value;
+            tierInstSelect.innerHTML = '<option value="">-- සියලු ආයතන --</option>';
+            institutes.forEach(inst => {
+                tierInstSelect.innerHTML += `<option value="${inst}">${inst}</option>`;
+            });
+            tierInstSelect.value = institutes.includes(currentTierInst) ? currentTierInst : '';
+            updateTierGrades();
+        }
+
+        function updateTierGrades() {
+            const selectedInst = document.getElementById('tierInstSelect').value;
+            const gradeSelect = document.getElementById('tierGradeSelect');
+            const currentGrade = gradeSelect.value;
+            gradeSelect.innerHTML = '<option value="">-- සියලු ශ්‍රේණි --</option>';
+
+            const filtered = selectedInst ? students.filter(s => s.institute === selectedInst) : students;
+            const grades = [...new Set(filtered.map(s => s.grade))].filter(Boolean);
+            grades.forEach(g => {
+                gradeSelect.innerHTML += `<option value="${g}">${g}</option>`;
+            });
+            if (grades.includes(currentGrade)) gradeSelect.value = currentGrade;
+        }
+
+        function getStudentScoreForTier(stuId, metric) {
+            const sMarks = marksData.filter(m => m.stuId === stuId && !isNaN(Number(m.score)));
+            if (sMarks.length === 0) return null;
+            if (metric === "latest") return Number(sMarks[sMarks.length - 1].score);
+            const sum = sMarks.reduce((acc, m) => acc + Number(m.score), 0);
+            return Number((sum / sMarks.length).toFixed(1));
+        }
+
+        function setActiveTier(tier) {
+            activeTier = tier;
+            const styles = {
+                high: {
+                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-600 text-white shadow transition flex items-center justify-center gap-2",
+                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 shadow transition flex items-center justify-center gap-2"
+                },
+                mid: {
+                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-500 text-white shadow transition flex items-center justify-center gap-2",
+                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow transition flex items-center justify-center gap-2"
+                },
+                low: {
+                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-600 text-white shadow transition flex items-center justify-center gap-2",
+                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-50 text-rose-800 hover:bg-rose-100 shadow transition flex items-center justify-center gap-2"
+                },
+                all: {
+                    active: "py-3 px-4 rounded-xl font-bold text-sm border-2 border-slate-700 bg-slate-700 text-white transition",
+                    inactive: "py-3 px-4 rounded-xl font-bold text-sm border-2 border-slate-400 bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+                }
+            };
+
+            ["high", "mid", "low", "all"].forEach(t => {
+                document.getElementById("btn-" + t).className = (t === tier) ? styles[t].active : styles[t].inactive;
+            });
+
+            renderTierTableOnly();
+        }
+
+        function getCategorizedStudents() {
+            const selectedInst = document.getElementById('tierInstSelect').value;
+            const selectedGrade = document.getElementById('tierGradeSelect').value;
+            const metric = document.getElementById('tierMetricSelect').value;
+
+            let pool = students;
+            if (selectedInst) pool = pool.filter(s => s.institute === selectedInst);
+            if (selectedGrade) pool = pool.filter(s => s.grade === selectedGrade);
+
+            const high = [];
+            const mid = [];
+            const low = [];
+
+            pool.forEach(s => {
+                const score = getStudentScoreForTier(s.id, metric);
+                if (score === null) return;
+                const item = { ...s, score };
+                if (score >= 75) high.push(item);
+                else if (score >= 40) mid.push(item);
+                else low.push(item);
+            });
+
+            high.sort((a, b) => b.score - a.score);
+            mid.sort((a, b) => b.score - a.score);
+            low.sort((a, b) => b.score - a.score);
+
+            return { high, mid, low };
+        }
+
+        function renderTierSection() {
+            const { high, mid, low } = getCategorizedStudents();
+            document.getElementById("count-high").innerText = high.length;
+            document.getElementById("count-mid").innerText = mid.length;
+            document.getElementById("count-low").innerText = low.length;
+            renderTierTableOnly();
+        }
+
+        function renderTierTableOnly() {
+            const { high, mid, low } = getCategorizedStudents();
+            let list = [];
+            if (activeTier === "high") list = high.map(x => ({ ...x, tierLabel: "හොඳම", badgeClass: "bg-emerald-100 text-emerald-800" }));
+            else if (activeTier === "mid") list = mid.map(x => ({ ...x, tierLabel: "මධ්‍යම", badgeClass: "bg-amber-100 text-amber-800" }));
+            else if (activeTier === "low") list = low.map(x => ({ ...x, tierLabel: "දුර්වල", badgeClass: "bg-rose-100 text-rose-800" }));
+            else {
+                list = [
+                    ...high.map(x => ({ ...x, tierLabel: "හොඳම", badgeClass: "bg-emerald-100 text-emerald-800" })),
+                    ...mid.map(x => ({ ...x, tierLabel: "මධ්‍යම", badgeClass: "bg-amber-100 text-amber-800" })),
+                    ...low.map(x => ({ ...x, tierLabel: "දුර්වල", badgeClass: "bg-rose-100 text-rose-800" }))
+                ];
+            }
+
+            const tbody = document.getElementById("tierTableBody");
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">මෙම කාණ්ඩයට අදාළ ලකුණු සහිත ශිෂ්‍යයින් නොමැත.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map((s, idx) => `
+                <tr class="border-b border-slate-200/80 hover:bg-white">
+                    <td class="py-2.5 px-3 font-medium">${idx + 1}</td>
+                    <td class="py-2.5 px-3 text-slate-500">${s.id}</td>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">${s.name}</td>
+                    <td class="py-2.5 px-3 text-slate-600 text-xs">${s.institute} (${s.grade})</td>
+                    <td class="py-2.5 px-3 font-bold">${s.score}</td>
+                    <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${s.badgeClass}">${s.tierLabel}</span></td>
+                    <td class="py-2.5 px-3">
+                        <button onclick="openStudentProfileById('${s.id}')" class="text-indigo-600 hover:underline text-xs font-semibold">බලන්න</button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function downloadTierPDF() {
+            const { high, mid, low } = getCategorizedStudents();
+            const inst = document.getElementById('tierInstSelect').value || "සියලු ආයතන";
+            const grd = document.getElementById('tierGradeSelect').value || "සියලු ශ්‍රේණි";
+            const metricText = document.getElementById('tierMetricSelect').value === "latest" ? "අවසන් පරීක්ෂණ ලකුණ" : "සාමාන්‍ය ලකුණ";
+
+            const makeTable = (title, headerBg, arr, emptyMsg) => {
+                const rows = arr.length
+                    ? arr.map((s, i) => `
+                        <tr>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.id}</td>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:600;">${s.name}</td>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.institute}</td>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.grade}</td>
+                            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:700;">${s.score}</td>
+                        </tr>`).join("")
+                    : `<tr><td colspan="6" style="border:1px solid #cbd5e1;padding:10px;text-align:center;color:#64748b;">${emptyMsg}</td></tr>`;
+
+                return `
+                    <div style="margin-bottom:20px;">
+                        <div style="background:${headerBg};padding:8px 12px;font-weight:700;font-size:14px;border-radius:6px;margin-bottom:8px;">${title} (${arr.length})</div>
+                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                            <thead>
+                                <tr style="background:#f1f5f9;">
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">#</th>
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ID</th>
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">නම</th>
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ආයතනය</th>
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ශ්‍රේණිය</th>
+                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ලකුණ</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
+            };
+
+            document.getElementById('printModalContent').innerHTML = `
+                <div style="border-bottom:2px solid #e2e8f0;padding-bottom:10px;margin-bottom:16px;">
+                    <h2 style="font-size:20px;font-weight:800;margin:0;">ශිෂ්‍ය ලකුණු මට්ටම් වාර්තාව (වැඩිම සිට අඩුම දක්වා)</h2>
+                    <p style="font-size:12px;color:#475569;margin:4px 0 0;">ආයතනය: ${inst} | ශ්‍රේණිය: ${grd} | මිණුම: ${metricText}</p>
+                </div>
+                ${makeTable("1. හොඳම ලකුණු මට්ටම (75 හෝ ඊට වැඩි)", "#d1fae5", high, "හොඳම මට්ටමේ ශිෂ්‍යයින් නොමැත")}
+                ${makeTable("2. මධ්‍යම ලකුණු මට්ටම (40 – 74 අතර)", "#fef3c7", mid, "මධ්‍යම මට්ටමේ ශිෂ්‍යයින් නොමැත")}
+                ${makeTable("3. දුර්වල ලකුණු මට්ටම (40 ට අඩු)", "#ffe4e6", low, "දුර්වල මට්ටමේ ශිෂ්‍යයින් නොමැත")}
+            `;
+            document.getElementById('reportModal').classList.remove('hidden');
         }
 
         function updateMarksGradeDropdown() {
@@ -319,7 +633,6 @@
             filterStudentsForView();
         }
 
-        // Save Student to Google Sheet
         async function addStudent() {
             let institute = document.getElementById('stuInstitute').value.trim();
             const grade = document.getElementById('stuGrade').value;
@@ -338,6 +651,7 @@
 
                 students.push({ id, name, grade, institute });
                 refreshAllDropdowns();
+                renderTierSection();
 
                 document.getElementById('stuId').value = '';
                 document.getElementById('stuName').value = '';
@@ -388,13 +702,12 @@
             return 'F';
         }
 
-        // Save Marks to Google Sheet
         async function addMarks() {
             const stuId = document.getElementById('marksStuSelect').value;
             const exam = document.getElementById('examName').value.trim();
             const score = parseFloat(document.getElementById('examScore').value);
 
-            if(!stuId || !exam || isNaN(score)) return alert("කරුණාකර සියලු විස්තර සහ ලකුණු ඇතුළත් කරන්න!");
+            if(!stuId || !exam || isNaN(score)) return alert("කරුණාකර සියලු විස්තර, පාඩම/විභාගය සහ ලකුණු ඇතුළත් කරන්න!");
 
             const grade = calculateGrade(score);
             setLoading(true, "ලකුණු Google Sheet එකට Save වෙමින්...");
@@ -404,8 +717,17 @@
                     body: JSON.stringify({ action: "addMarks", stuId, exam, score, grade })
                 });
 
-                marksData.push({ stuId, exam, score, grade });
+                const existingIdx = marksData.findIndex(m => m.stuId === stuId && m.exam.toLowerCase() === exam.toLowerCase());
+                if (existingIdx >= 0) {
+                    marksData[existingIdx] = { stuId, exam, score, grade };
+                } else {
+                    marksData.push({ stuId, exam, score, grade });
+                }
+
+                refreshSavedLessonsDropdown();
+                renderTierSection();
                 document.getElementById('examName').value = '';
+                document.getElementById('savedExamDropdown').value = '';
                 document.getElementById('examScore').value = '';
                 alert("ලකුණු සාර්ථකව Save විය!");
 
@@ -466,6 +788,7 @@
                 filterStudentsForView();
                 document.getElementById('viewStuSelect').value = studentId;
                 loadStudentDashboard();
+                document.getElementById('reportArea').scrollIntoView({ behavior: 'smooth' });
             } else {
                 alert(`ID: "${studentId}" සහිත ශිෂ්‍යයෙකු පද්ධතියේ හමු නොවීය!`);
             }
@@ -573,20 +896,74 @@
         }
 
         function downloadPDF() {
-            const element = document.getElementById('reportArea');
-            const stuName = document.getElementById('dispStuName').innerText;
-            
-            if(stuName === "තොරතුරු තෝරා නැත") return alert("කරුණාකර මුලින්ම ශිෂ්‍යයෙකු තෝරන්න!");
+            const stuId = document.getElementById('viewStuSelect').value;
+            const stu = students.find(s => s.id === stuId);
+            if (!stu) return alert("කරුණාකර මුලින්ම ශිෂ්‍යයෙකු තෝරන්න!");
 
-            const opt = {
-                margin:       0.4,
-                filename:     `${stuName}_Progress_Report.pdf`,
-                image:        { type: 'jpeg', quality: 0.98 },
-                html2canvas:  { scale: 2, useCORS: true, logging: false },
-                jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
-            };
+            const studentMarks = marksData.filter(m => m.stuId === stuId);
+            const totalScore = studentMarks.reduce((acc, curr) => acc + curr.score, 0);
+            const avgScore = studentMarks.length ? (totalScore / studentMarks.length).toFixed(1) : "0.0";
+            const overallGrade = studentMarks.length ? calculateGrade(Number(avgScore)) : "N/A";
 
-            html2pdf().set(opt).from(element).save();
+            const lineCanvas = document.getElementById('lineChart');
+            const barCanvas = document.getElementById('barChart');
+            const lineImg = lineCanvas && studentMarks.length ? `<img src="${lineCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
+            const barImg = barCanvas && studentMarks.length ? `<img src="${barCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
+
+            const rowsHtml = studentMarks.length
+                ? studentMarks.map(m => {
+                    const classAvg = getClassAverage(m.exam, stu.institute, stu.grade);
+                    const gradeColor = m.score < 40 ? "#dc2626" : "#16a34a";
+                    return `
+                        <tr>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;">${m.exam}</td>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:600;">${m.score}</td>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:${gradeColor};">${m.grade}</td>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;">${classAvg}</td>
+                        </tr>`;
+                }).join("")
+                : `<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">තවම දත්ත ඇතුළත් කර නැත.</td></tr>`;
+
+            document.getElementById('printModalContent').innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
+                    <div>
+                        <h2 style="font-size:22px;font-weight:800;margin:0;">${stu.name}</h2>
+                        <p style="font-size:13px;color:#475569;margin:4px 0 0;">ආයතනය: ${stu.institute} | ශ්‍රේණිය: ${stu.grade} | ID: ${stu.id}</p>
+                    </div>
+                    <div style="background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;">
+                        Overall: ${overallGrade} (${avgScore}%)
+                    </div>
+                </div>
+
+                ${(lineImg || barImg) ? `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;">
+                    <div>
+                        <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">ලකුණු ඉදිරියට යාම (Trend)</div>
+                        ${lineImg}
+                    </div>
+                    <div>
+                        <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">Student Score vs Class Average</div>
+                        ${barImg}
+                    </div>
+                </div>` : ""}
+
+                <div>
+                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">පරීක්ෂණ ලකුණු සටහන</div>
+                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead>
+                            <tr style="background:#f1f5f9;">
+                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">විභාගය / පාඩම</th>
+                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">ලකුණ</th>
+                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">Grade</th>
+                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">පන්තියේ සාමාන්‍යය</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+
+            document.getElementById('reportModal').classList.remove('hidden');
         }
     </script>
 </body>
