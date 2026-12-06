@@ -355,7 +355,16 @@
             let str = String(dateInput).trim();
             if (!str) return null;
 
-            let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            // 1. ISO timestamp (e.g. "2026-12-06T18:30:00.000Z") -> convert to local date (+05:30)
+            if (str.includes('T')) {
+                let parsedIso = new Date(str);
+                if (!isNaN(parsedIso.getTime())) {
+                    return new Date(parsedIso.getFullYear(), parsedIso.getMonth(), parsedIso.getDate());
+                }
+            }
+
+            // 2. Pure YYYY-MM-DD (e.g. "2026-12-07")
+            let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
             if (ymdMatch) {
                 let y = parseInt(ymdMatch[1], 10);
                 let m = parseInt(ymdMatch[2], 10) - 1;
@@ -363,12 +372,13 @@
                 return new Date(y, m, d);
             }
 
+            // 3. DD/MM/YYYY (e.g. "07/12/2026")
             let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
             if (dmyMatch) {
-                let p1 = parseInt(dmyMatch[1], 10);
-                let p2 = parseInt(dmyMatch[2], 10);
+                let d = parseInt(dmyMatch[1], 10);
+                let m = parseInt(dmyMatch[2], 10) - 1;
                 let y = parseInt(dmyMatch[3], 10);
-                return new Date(y, p2 - 1, p1);
+                return new Date(y, m, d);
             }
 
             let parsed = new Date(str);
@@ -820,20 +830,20 @@
             playBeep();
 
             let now = new Date();
-            let date = now.toLocaleDateString();
+            let isoDate = toInputDateValue(now); // Always YYYY-MM-DD (unambiguous in Google Sheets)
             let time = now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-            let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, date));
+            let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, isoDate));
 
             if(!alreadyMarked) {
                 let dateInputEl = document.getElementById('filter-att-date');
-                if (dateInputEl) dateInputEl.value = toInputDateValue(now);
+                if (dateInputEl) dateInputEl.value = isoDate;
 
-                let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date, grade: std.grade, inst: std.inst };
+                let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst };
                 attendance.push(attRecord);
                 renderTable();
                 renderPaymentList();
 
-                await apiCall({ sheet: 'attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, date, time] });
+                await apiCall({ sheet: 'attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, isoDate, time] });
                 
                 statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> පැමිණියා! (${time})`;
             } else {
@@ -1436,9 +1446,10 @@
             dayRows.forEach(row => {
                 let actionBtns = '';
                 let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
+                let displayDate = (parseAnyDate(row.date) || new Date()).toLocaleDateString();
                 
                 if(studentPhone) {
-                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${row.date} දින ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
+                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${displayDate} දින ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
                     let smsUrl = createSmsLink(studentPhone, rawMsg);
                     let waUrl = createWhatsAppLink(studentPhone, rawMsg);
 
