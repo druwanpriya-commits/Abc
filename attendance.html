@@ -106,7 +106,10 @@
             </div>
 
             <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව වසන්න / පෙන්වන්න</button>
-            <button class="btn btn-success" style="margin-bottom:10px;" onclick="exportToExcel()">📥 පැමිණීම් වාර්තාව (.CSV)</button>
+            <div class="filter-grid" style="margin-bottom:10px;">
+                <button class="btn btn-pdf" style="margin-top:8px;" onclick="exportDailyAttendancePDF()">📄 පැමිණීම් PDF</button>
+                <button class="btn btn-success" style="margin-top:8px;" onclick="exportToExcel()">📥 වාර්තාව (.CSV)</button>
+            </div>
 
             <div id="attendance-table-wrapper" style="display: block;">
                 <div class="table-responsive">
@@ -876,6 +879,110 @@
                 }
             }
             return { count: unpaidCount, amount: unpaidCount * defaultFee };
+        }
+
+        window.exportDailyAttendancePDF = function() {
+            let instEl = document.getElementById('filter-att-inst');
+            let gradeEl = document.getElementById('filter-att-grade');
+            let inst = instEl ? String(instEl.value || '').trim() : '';
+            let grade = gradeEl ? String(gradeEl.value || '').trim() : 'සියල්ල';
+            let todayStr = new Date().toLocaleDateString();
+
+            let todayRows = attendance.filter(a =>
+                String(a.inst || '').trim() === inst &&
+                (grade === "සියල්ල" || String(a.grade || '').trim() === grade) &&
+                isSameDay(a.date, todayStr)
+            );
+
+            if (todayRows.length === 0) {
+                alert("PDF වාර්තාව සෑදීමට අද දිනට මෙම පන්තියේ පැමිණීම් සටහන් වී නැත.");
+                return;
+            }
+
+            let rowsHtml = '';
+            todayRows.forEach((row, idx) => {
+                rowsHtml += `
+                    <tr>
+                        <td style="text-align:center;">${idx + 1}</td>
+                        <td style="text-align:center;">${row.id || '-'}</td>
+                        <td><b>${row.name}</b></td>
+                        <td style="text-align:center;">${row.grade || '-'}</td>
+                        <td style="text-align:center;">${row.time || '-'}</td>
+                    </tr>
+                `;
+            });
+
+            let printWin = window.open('', '_blank');
+            if (!printWin) {
+                alert("කරුණාකර Browser එකේ Pop-up Blocker එක Allow කරන්න.");
+                return;
+            }
+
+            let generatedDate = new Date().toLocaleString();
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="si">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>පැමිණීම් වාර්තාව - ${inst} - ${grade} (${todayStr})</title>
+                    <style>
+                        body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #111827; margin: 20px; }
+                        .header-box { border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 14px; }
+                        .header-box h1 { margin: 0 0 4px 0; font-size: 20px; color: #0f172a; }
+                        .meta { font-size: 13px; color: #374151; }
+                        .summary-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; background: #f8fafc; font-size: 13px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                        th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+                        th { background: #e2e8f0; color: #0f172a; text-align: center; }
+                        .footer-note { margin-top: 12px; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; }
+                        @media print { body { margin: 10px; } }
+                    </style>
+                </head>
+                <body>
+                    <div class="header-box">
+                        <h1>හිතන අයගේ ගණන් පන්තිය — දෛනික පැමිණීම් වාර්තාව</h1>
+                        <div class="meta">
+                            <b>ආයතනය:</b> ${inst} &nbsp;|&nbsp;
+                            <b>ශ්‍රේණිය:</b> ${grade} &nbsp;|&nbsp;
+                            <b>දිනය:</b> ${todayStr}
+                        </div>
+                    </div>
+
+                    <div class="summary-box">
+                        <b>පැමිණි ළමුන් ගණන:</b> ${todayRows.length}
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:8%;">#</th>
+                                <th style="width:14%;">ID</th>
+                                <th style="width:38%;">නම</th>
+                                <th style="width:20%;">පන්තිය</th>
+                                <th style="width:20%;">වේලාව</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+
+                    <div class="footer-note">
+                        <span>සකස් කළ දිනය: ${generatedDate}</span>
+                        <span>PDF ලෙස සේව් කිරීමට "Save as PDF" තෝරන්න</span>
+                    </div>
+
+                    <script>
+                        window.onload = function() {
+                            setTimeout(function() {
+                                window.print();
+                            }, 250);
+                        };
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
         }
 
         window.exportClassMonthlyPDF = function() {
