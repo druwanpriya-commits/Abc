@@ -618,10 +618,25 @@
             parts.forEach(part => {
                 const token = part.trim();
                 if (!token) return;
+
+                let exam = "";
+                let rawVal = "";
+
                 const colonIdx = token.lastIndexOf(":");
-                if (colonIdx === -1) return;
-                const exam = token.slice(0, colonIdx).trim();
-                const rawVal = token.slice(colonIdx + 1).trim();
+                const eqIdx = token.lastIndexOf("=");
+                const sepIdx = colonIdx !== -1 ? colonIdx : eqIdx;
+
+                if (sepIdx !== -1) {
+                    exam = token.slice(0, sepIdx).trim();
+                    rawVal = token.slice(sepIdx + 1).trim();
+                } else {
+                    const spaceMatch = token.match(/^([^\s]+)\s+(.+)$/);
+                    if (spaceMatch) {
+                        exam = spaceMatch[1].trim();
+                        rawVal = spaceMatch[2].trim();
+                    }
+                }
+
                 if (!exam || rawVal === "") return;
 
                 if (rawVal.toLowerCase() === "absent" || rawVal.toLowerCase() === "ab") {
@@ -643,15 +658,27 @@
             rawMarks.forEach(item => {
                 if (!item) return;
                 const stuId = String(item.stuId ?? item.StuID ?? item.stuid ?? item.id ?? "").trim();
-                const compactStr = item.records ?? item.Records ?? item.record ?? "";
+                const compactStr = item.records ?? item.Records ?? item.record ?? item.raw ?? "";
 
-                if (stuId && compactStr && (item.exam === undefined && item.score === undefined)) {
-                    normalized.push(...parseCompactRecordsString(stuId, compactStr));
-                    return;
+                if (stuId && compactStr) {
+                    const parsed = parseCompactRecordsString(stuId, compactStr);
+                    if (parsed.length > 0) {
+                        normalized.push(...parsed);
+                        return;
+                    }
                 }
 
-                const exam = String(item.exam ?? item.Exam ?? item.lesson ?? "").trim();
-                const rawScore = item.score ?? item.Score ?? "";
+                let exam = String(item.exam ?? item.Exam ?? item.lesson ?? "").trim();
+                let rawScore = item.score ?? item.Score ?? "";
+
+                // Fallback if exam field itself contains "T1:72" when score is empty/missing
+                if (stuId && exam && (rawScore === "" || rawScore === null || rawScore === undefined) && exam.includes(":")) {
+                    const parsedInline = parseCompactRecordsString(stuId, exam);
+                    if (parsedInline.length > 0) {
+                        normalized.push(...parsedInline);
+                        return;
+                    }
+                }
 
                 if (stuId && exam) {
                     const strVal = String(rawScore).trim();
