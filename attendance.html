@@ -25,6 +25,7 @@
         .btn-secondary { background-color: #64748b; color: white; }
         .btn-whatsapp { background-color: #25d366; color: white; }
         .btn-sms { background-color: #3b82f6; color: white; }
+        .btn-pdf { background-color: #8b5cf6; color: white; }
         
         input, select { width: 100%; padding: 10px; margin: 5px 0 10px 0; border-radius: 6px; border: 1px solid #475569; background: #334155; color: white; box-sizing: border-box; }
         .table-responsive { width: 100%; margin-top: 10px; }
@@ -198,7 +199,10 @@
             </div>
 
             <button class="btn btn-secondary" style="margin-top:10px;" onclick="togglePaymentList()">📋 ගෙවීම් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
-            <button class="btn btn-success" style="margin-top:6px;" onclick="exportPaymentsToExcel()">📥 මුදල් වාර්තාව (.CSV)</button>
+            <div class="filter-grid" style="margin-top:6px;">
+                <button class="btn btn-pdf" style="margin-top:0;" onclick="exportClassMonthlyPDF()">📄 PDF වාර්තාව</button>
+                <button class="btn btn-success" style="margin-top:0;" onclick="exportPaymentsToExcel()">📥 වාර්තාව (.CSV)</button>
+            </div>
 
             <div id="payment-table-wrapper" style="display: block; margin-top: 10px;">
                 <input type="text" id="pay-search-input" placeholder="🔍 ළමයාගේ නම හෝ ID එක..." onkeyup="renderPaymentList()">
@@ -314,12 +318,50 @@
         let currentYearVal = new Date().getFullYear().toString();
         let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
 
+        function parseAnyDate(dateInput) {
+            if (!dateInput) return null;
+            if (dateInput instanceof Date) {
+                return isNaN(dateInput.getTime()) ? null : new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+            }
+
+            let str = String(dateInput).trim();
+            if (!str) return null;
+
+            // YYYY/MM/DD or YYYY-MM-DD
+            let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (ymdMatch) {
+                let y = parseInt(ymdMatch[1], 10);
+                let m = parseInt(ymdMatch[2], 10) - 1;
+                let d = parseInt(ymdMatch[3], 10);
+                return new Date(y, m, d);
+            }
+
+            // DD/MM/YYYY or DD-MM-YYYY (Sri Lankan / Sheet format like 06/12/2026)
+            let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (dmyMatch) {
+                let p1 = parseInt(dmyMatch[1], 10);
+                let p2 = parseInt(dmyMatch[2], 10);
+                let y = parseInt(dmyMatch[3], 10);
+                // If first part > 12, it is definitely DD/MM/YYYY; if second part > 12, it is MM/DD/YYYY; otherwise treat as DD/MM/YYYY
+                if (p2 > 12 && p1 <= 12) {
+                    return new Date(y, p1 - 1, p2);
+                }
+                return new Date(y, p2 - 1, p1);
+            }
+
+            let parsed = new Date(str);
+            if (!isNaN(parsed.getTime())) {
+                return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+            }
+            return null;
+        }
+
         function isSameDay(dateStrA, dateStrB) {
             if (!dateStrA || !dateStrB) return false;
             if (String(dateStrA).trim() === String(dateStrB).trim()) return true;
-            let dA = new Date(dateStrA);
-            let dB = new Date(dateStrB);
-            if (!isNaN(dA.getTime()) && !isNaN(dB.getTime())) {
+            let dA = parseAnyDate(dateStrA);
+            let dB = parseAnyDate(dateStrB);
+            if (dA && dB) {
                 return dA.getFullYear() === dB.getFullYear() &&
                        dA.getMonth() === dB.getMonth() &&
                        dA.getDate() === dB.getDate();
@@ -335,8 +377,8 @@
             let uniqueByDay = new Map();
             attendance.forEach(a => {
                 if (String(a.id).trim() !== String(studentId).trim()) return;
-                let d = new Date(a.date);
-                if (!isNaN(d.getTime()) && d.getFullYear() === targetY && d.getMonth() === mIdx) {
+                let d = parseAnyDate(a.date);
+                if (d && d.getFullYear() === targetY && d.getMonth() === mIdx) {
                     let dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
                     let formattedDate = d.toLocaleDateString();
                     if (!uniqueByDay.has(dayKey)) {
@@ -829,6 +871,163 @@
             return { count: unpaidCount, amount: unpaidCount * defaultFee };
         }
 
+        window.exportClassMonthlyPDF = function() {
+            let selectedInst = document.getElementById('pay-filter-inst').value;
+            let selectedGrade = document.getElementById('pay-filter-grade').value;
+            let startY = document.getElementById('start-year').value;
+            let startM = document.getElementById('start-month').value;
+            let endY = document.getElementById('pay-filter-year').value;
+            let endM = document.getElementById('pay-filter-month').value;
+            let defaultFee = getActiveFeeForGrade(selectedGrade);
+            let targetKey = `${endY}_${endM}`;
+
+            let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            let totalCount = 0;
+            let paidCount = 0;
+            let unpaidCount = 0;
+            let totalRevenue = 0;
+            let rowsHtml = '';
+            let rowNum = 0;
+
+            sortedIds.forEach(id => {
+                let s = students[id];
+                if (s.inst === selectedInst && s.grade === selectedGrade) {
+                    rowNum++;
+                    totalCount++;
+
+                    let isFree = (s.cardType === 'Free');
+                    let payVal = s.payments ? s.payments[targetKey] : undefined;
+                    let isPaid = !!payVal;
+                    let paidAmt = (typeof payVal === 'number') ? payVal : defaultFee;
+
+                    let statusLabel = '';
+                    if (isFree) {
+                        paidCount++;
+                        statusLabel = '<span style="color:#b45309; font-weight:bold;">Free Card</span>';
+                    } else if (isPaid) {
+                        paidCount++;
+                        totalRevenue += paidAmt;
+                        statusLabel = `<span style="color:#047857; font-weight:bold;">ගෙවා ඇත (Rs. ${paidAmt})</span>`;
+                    } else {
+                        unpaidCount++;
+                        statusLabel = '<span style="color:#b91c1c; font-weight:bold;">ගෙවා නැත</span>';
+                    }
+
+                    let arrears = getStudentArrears(s, startY, startM, endY, endM, defaultFee);
+                    let arrearsLabel = isFree
+                        ? '-'
+                        : (arrears.count > 0 ? `මාස ${arrears.count} (Rs. ${arrears.amount})` : 'නැත');
+
+                    let monthAttList = getStudentMonthAttendance(id, endY, endM);
+                    let attDatesStr = monthAttList.length > 0
+                        ? monthAttList.map(x => `${x.date}${x.time ? ` (${x.time})` : ''}`).join(', ')
+                        : 'පැමිණීම් නැත';
+
+                    rowsHtml += `
+                        <tr>
+                            <td style="text-align:center;">${rowNum}</td>
+                            <td style="text-align:center;">${id}</td>
+                            <td><b>${s.name}</b></td>
+                            <td style="text-align:center;">${statusLabel}</td>
+                            <td style="text-align:center;">${arrearsLabel}</td>
+                            <td style="text-align:center;"><b>${monthAttList.length}</b></td>
+                            <td style="font-size:11px;">${attDatesStr}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            if (totalCount === 0) {
+                alert("PDF වාර්තාව සෑදීමට මෙම පන්තියේ ළමුන්ගේ දත්ත නොමැත.");
+                return;
+            }
+
+            let printWin = window.open('', '_blank');
+            if (!printWin) {
+                alert("කරුණාකර Browser එකේ Pop-up Blocker එක Allow කරන්න.");
+                return;
+            }
+
+            let generatedDate = new Date().toLocaleString();
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="si">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>වාර්තාව - ${selectedInst} - ${selectedGrade} (${endM} ${endY})</title>
+                    <style>
+                        body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #111827; margin: 20px; }
+                        .header-box { border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 14px; }
+                        .header-box h1 { margin: 0 0 4px 0; font-size: 20px; color: #0f172a; }
+                        .meta { font-size: 13px; color: #374151; }
+                        .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+                        .sum-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; text-align: center; background: #f8fafc; }
+                        .sum-card small { display: block; font-size: 11px; color: #4b5563; }
+                        .sum-card b { font-size: 15px; color: #0f172a; }
+                        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                        th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; vertical-align: top; }
+                        th { background: #e2e8f0; color: #0f172a; text-align: center; }
+                        .footer-note { margin-top: 12px; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; }
+                        @media print {
+                            body { margin: 10px; }
+                            .no-print { display: none; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="header-box">
+                        <h1>හිතන අයගේ ගණන් පන්තිය — මාසික පැමිණීම් සහ ගෙවීම් වාර්තාව</h1>
+                        <div class="meta">
+                            <b>ආයතනය:</b> ${selectedInst} &nbsp;|&nbsp;
+                            <b>ශ්‍රේණිය:</b> ${selectedGrade} &nbsp;|&nbsp;
+                            <b>මාසය:</b> ${endY} ${endM} &nbsp;|&nbsp;
+                            <b>අරියස් පරාසය:</b> ${startM} ${startY} – ${endM} ${endY}
+                        </div>
+                    </div>
+
+                    <div class="summary-grid">
+                        <div class="sum-card"><small>මුළු ළමුන්</small><b>${totalCount}</b></div>
+                        <div class="sum-card"><small>ගෙවූ / Free</small><b>${paidCount}</b></div>
+                        <div class="sum-card"><small>නොගෙවූ</small><b>${unpaidCount}</b></div>
+                        <div class="sum-card"><small>${endM} ආදායම</small><b>Rs. ${totalRevenue.toLocaleString()}</b></div>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:5%;">#</th>
+                                <th style="width:9%;">ID</th>
+                                <th style="width:18%;">නම</th>
+                                <th style="width:16%;">${endM} ගෙවීම්</th>
+                                <th style="width:13%;">අරියස්</th>
+                                <th style="width:9%;">පැමිණි දින</th>
+                                <th style="width:30%;">${endM} පැමිණි දින සහ වේලාවන්</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+
+                    <div class="footer-note">
+                        <span>සකස් කළ දිනය: ${generatedDate}</span>
+                        <span>PDF ලෙස සේව් කිරීමට "Save as PDF" තෝරන්න</span>
+                    </div>
+
+                    <script>
+                        window.onload = function() {
+                            setTimeout(function() {
+                                window.print();
+                            }, 250);
+                        };
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+        }
+
         window.renderPaymentList = function() {
             let instEl = document.getElementById('pay-filter-inst');
             let gradeEl = document.getElementById('pay-filter-grade');
@@ -1124,8 +1323,8 @@
             let currentMonth = new Date().getMonth();
             let currentYear = new Date().getFullYear();
             let count = attendance.filter(a => {
-                let d = new Date(a.date);
-                return !isNaN(d.getTime()) && d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+                let d = parseAnyDate(a.date);
+                return d && d.getMonth() === currentMonth && d.getFullYear() === currentYear;
             }).length;
             let box = document.getElementById('report-view-box');
             box.style.display = 'block';
