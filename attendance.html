@@ -355,7 +355,7 @@
             let str = String(dateInput).trim();
             if (!str) return null;
 
-            let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+            let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
             if (ymdMatch) {
                 let y = parseInt(ymdMatch[1], 10);
                 let m = parseInt(ymdMatch[2], 10) - 1;
