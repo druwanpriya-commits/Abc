@@ -422,7 +422,6 @@
             fetchDataFromSheet();
         };
 
-        // Helper: Check whether a record item is "Absent"
         function isAbsentRecord(m) {
             if (!m) return false;
             if (m.isAbsent === true || m.absent === true) return true;
@@ -430,12 +429,10 @@
             return rawStr === "absent" || rawStr === "ab";
         }
 
-        // Helper: Return valid numeric score (0-100) or null if Absent/invalid/timestamp
         function getValidNumericScore(m) {
             if (!m || isAbsentRecord(m)) return null;
             const num = Number(m.score);
             if (isNaN(num) || !isFinite(num)) return null;
-            // Guard against accidental timestamps or corrupted numbers outside 0..100
             if (num < 0 || num > 100) return null;
             return num;
         }
@@ -614,14 +611,87 @@
             }, 100);
         }
 
+        function parseCompactRecordsString(stuId, recordsStr) {
+            const out = [];
+            if (!recordsStr) return out;
+            const parts = String(recordsStr).split("||");
+            parts.forEach(part => {
+                const token = part.trim();
+                if (!token) return;
+                const colonIdx = token.lastIndexOf(":");
+                if (colonIdx === -1) return;
+                const exam = token.slice(0, colonIdx).trim();
+                const rawVal = token.slice(colonIdx + 1).trim();
+                if (!exam || rawVal === "") return;
+
+                if (rawVal.toLowerCase() === "absent" || rawVal.toLowerCase() === "ab") {
+                    out.push({ stuId: String(stuId).trim(), exam, score: "Absent", grade: "Absent", isAbsent: true });
+                } else {
+                    const num = Number(rawVal);
+                    if (!isNaN(num) && isFinite(num)) {
+                        out.push({ stuId: String(stuId).trim(), exam, score: num, grade: calculateGrade(num), isAbsent: false });
+                    }
+                }
+            });
+            return out;
+        }
+
+        function normalizeMarksData(rawMarks) {
+            if (!Array.isArray(rawMarks)) return [];
+            const normalized = [];
+
+            rawMarks.forEach(item => {
+                if (!item) return;
+                const stuId = String(item.stuId ?? item.StuID ?? item.stuid ?? item.id ?? "").trim();
+                const compactStr = item.records ?? item.Records ?? item.record ?? "";
+
+                if (stuId && compactStr && (item.exam === undefined && item.score === undefined)) {
+                    normalized.push(...parseCompactRecordsString(stuId, compactStr));
+                    return;
+                }
+
+                const exam = String(item.exam ?? item.Exam ?? item.lesson ?? "").trim();
+                const rawScore = item.score ?? item.Score ?? "";
+
+                if (stuId && exam) {
+                    const strVal = String(rawScore).trim();
+                    if (strVal.toLowerCase() === "absent" || strVal.toLowerCase() === "ab") {
+                        normalized.push({ stuId, exam, score: "Absent", grade: "Absent", isAbsent: true });
+                    } else {
+                        const num = Number(strVal);
+                        if (!isNaN(num) && isFinite(num)) {
+                            normalized.push({
+                                stuId,
+                                exam,
+                                score: num,
+                                grade: item.grade || calculateGrade(num),
+                                isAbsent: false
+                            });
+                        }
+                    }
+                }
+            });
+
+            return normalized;
+        }
+
         async function fetchDataFromSheet() {
             setLoading(true, "Google Sheet වෙතින් දත්ත ලබාගනිමින්...");
             try {
                 const response = await fetch(SCRIPT_URL);
                 const data = await response.json();
                 if (data.error) throw new Error(data.error);
-                students = data.students || [];
-                marksData = data.marks || [];
+
+                const rawStudents = data.students || [];
+                students = rawStudents.map(s => ({
+                    id: String(s.id ?? s.Id ?? s.StuID ?? s.stuId ?? "").trim(),
+                    name: String(s.name ?? s.Name ?? "").trim(),
+                    grade: String(s.grade ?? s.Grade ?? "").trim(),
+                    institute: String(s.institute ?? s.Institute ?? "").trim()
+                })).filter(s => s.id && s.name);
+
+                marksData = normalizeMarksData(data.marks || []);
+
                 refreshAllDropdowns();
                 refreshLessonDropdownForSelectedStudent();
                 renderTierSection();
