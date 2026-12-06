@@ -327,7 +327,6 @@
             let str = String(dateInput).trim();
             if (!str) return null;
 
-            // YYYY/MM/DD or YYYY-MM-DD
             let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
             if (ymdMatch) {
                 let y = parseInt(ymdMatch[1], 10);
@@ -336,13 +335,11 @@
                 return new Date(y, m, d);
             }
 
-            // DD/MM/YYYY or DD-MM-YYYY (Sri Lankan / Sheet format like 06/12/2026)
             let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
             if (dmyMatch) {
                 let p1 = parseInt(dmyMatch[1], 10);
                 let p2 = parseInt(dmyMatch[2], 10);
                 let y = parseInt(dmyMatch[3], 10);
-                // If first part > 12, it is definitely DD/MM/YYYY; if second part > 12, it is MM/DD/YYYY; otherwise treat as DD/MM/YYYY
                 if (p2 > 12 && p1 <= 12) {
                     return new Date(y, p1 - 1, p2);
                 }
@@ -1253,13 +1250,13 @@
             let gradeEl = document.getElementById('filter-att-grade');
             if(!instEl || !gradeEl) return;
 
-            let inst = instEl.value;
-            let grade = gradeEl.value;
+            let inst = String(instEl.value || '').trim();
+            let grade = String(gradeEl.value || '').trim();
             let todayStr = new Date().toLocaleDateString();
 
             let todayRows = attendance.slice().reverse().filter(a =>
-                a.inst === inst &&
-                (grade === "සියල්ල" || a.grade === grade) &&
+                String(a.inst || '').trim() === inst &&
+                (grade === "සියල්ල" || String(a.grade || '').trim() === grade) &&
                 isSameDay(a.date, todayStr)
             );
 
@@ -1272,7 +1269,11 @@
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
             if (todayRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px;">අද දිනට පැමිණීම් සටහන් වී නැත.</td></tr>`;
+                let sample = attendance.length > 0 ? attendance[attendance.length - 1] : null;
+                let debugInfo = sample
+                    ? `<br><small style="color:#64748b; font-size:10px;">Sheet Rows: ${attendance.length} | Last: d="${sample.date}" inst="${sample.inst}" g="${sample.grade}" | Today: "${todayStr}"</small>`
+                    : `<br><small style="color:#64748b; font-size:10px;">Sheet Rows: 0 | Today: "${todayStr}"</small>`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">අද දිනට පැමිණීම් සටහන් වී නැත.${debugInfo}</td></tr>`;
                 return;
             }
 
