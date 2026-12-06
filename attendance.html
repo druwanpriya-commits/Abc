@@ -36,6 +36,11 @@
         
         .badge-free { background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
         .badge-arrears { background: #ef4444; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; display: inline-block; margin-top: 3px; }
+        .badge-att { background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; display: inline-block; margin-top: 3px; cursor: pointer; }
+        .att-dates-box { background: #0f172a; border: 1px solid #475569; border-radius: 6px; padding: 6px; margin-top: 4px; font-size: 11px; color: #e2e8f0; white-space: normal; text-align: left; }
+
+        .today-summary-bar { background: #0f172a; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+        .today-count-pill { background: var(--accent); color: #0f172a; font-weight: bold; padding: 3px 10px; border-radius: 20px; font-size: 13px; }
 
         #loading-overlay { 
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
@@ -85,7 +90,7 @@
         </div>
 
         <div class="container">
-            <h3 style="margin-top:0;">📋 පැමිණීම් ලැයිස්තුව</h3>
+            <h3 style="margin-top:0;">📋 අද දින පැමිණීම් ලැයිස්තුව</h3>
             <div class="filter-grid">
                 <select id="filter-att-inst" onchange="renderTable()"></select>
                 <select id="filter-att-grade" onchange="renderTable()">
@@ -93,10 +98,16 @@
                     <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                 </select>
             </div>
-            <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
+
+            <div class="today-summary-bar">
+                <span style="color:#cbd5e1;">🗓️ අද පැමිණි ළමයි ගණන:</span>
+                <span id="today-att-count" class="today-count-pill">0</span>
+            </div>
+
+            <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව වසන්න / පෙන්වන්න</button>
             <button class="btn btn-success" style="margin-bottom:10px;" onclick="exportToExcel()">📥 පැමිණීම් වාර්තාව (.CSV)</button>
 
-            <div id="attendance-table-wrapper" style="display: none;">
+            <div id="attendance-table-wrapper" style="display: block;">
                 <div class="table-responsive">
                     <table>
                         <thead><tr><th style="width:40%">නම</th><th style="width:22%">වේලාව</th><th style="width:38%">පණිවිඩය</th></tr></thead>
@@ -193,7 +204,7 @@
                 <input type="text" id="pay-search-input" placeholder="🔍 ළමයාගේ නම හෝ ID එක..." onkeyup="renderPaymentList()">
                 <div class="table-responsive">
                     <table>
-                        <thead><tr><th style="width:40%">නම / විස්තරය</th><th style="width:26%">තත්ත්වය</th><th style="width:34%">ගෙවීම් / මැසේජ්</th></tr></thead>
+                        <thead><tr><th style="width:42%">නම / විස්තරය</th><th style="width:24%">තත්ත්වය</th><th style="width:34%">ගෙවීම් / මැසේජ්</th></tr></thead>
                         <tbody id="payment-list-table"></tbody>
                     </table>
                 </div>
@@ -294,13 +305,56 @@
         let institutes = ["විමංසා", "නැණස"];
         let students = {};
         let attendance = [];
-        let showAttendanceListFlag = false;
+        let showAttendanceListFlag = true;
         let showPaymentListFlag = true;
         let showStudentListFlag = false;
+        let expandedAttStudentIds = new Set();
 
         const monthNamesSinhala = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
         let currentYearVal = new Date().getFullYear().toString();
         let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
+
+        function isSameDay(dateStrA, dateStrB) {
+            if (!dateStrA || !dateStrB) return false;
+            if (String(dateStrA).trim() === String(dateStrB).trim()) return true;
+            let dA = new Date(dateStrA);
+            let dB = new Date(dateStrB);
+            if (!isNaN(dA.getTime()) && !isNaN(dB.getTime())) {
+                return dA.getFullYear() === dB.getFullYear() &&
+                       dA.getMonth() === dB.getMonth() &&
+                       dA.getDate() === dB.getDate();
+            }
+            return false;
+        }
+
+        function getStudentMonthAttendance(studentId, yearStr, monthNameSinhala) {
+            let mIdx = monthNamesSinhala.indexOf(monthNameSinhala);
+            let targetY = parseInt(yearStr);
+            if (mIdx < 0 || isNaN(targetY)) return [];
+
+            let uniqueByDay = new Map();
+            attendance.forEach(a => {
+                if (String(a.id).trim() !== String(studentId).trim()) return;
+                let d = new Date(a.date);
+                if (!isNaN(d.getTime()) && d.getFullYear() === targetY && d.getMonth() === mIdx) {
+                    let dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+                    let formattedDate = d.toLocaleDateString();
+                    if (!uniqueByDay.has(dayKey)) {
+                        uniqueByDay.set(dayKey, { date: formattedDate, time: a.time || '' });
+                    }
+                }
+            });
+            return Array.from(uniqueByDay.values());
+        }
+
+        window.toggleStudentAttDetail = function(studentId) {
+            if (expandedAttStudentIds.has(studentId)) {
+                expandedAttStudentIds.delete(studentId);
+            } else {
+                expandedAttStudentIds.add(studentId);
+            }
+            renderPaymentList();
+        }
 
         function isSeniorGrade(grade) {
             return grade === "10 වසර" || grade === "11 වසර";
@@ -418,6 +472,7 @@
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(paneId).classList.add('active');
             btnEl.classList.add('active');
+            if(paneId === 'pane-att') renderTable();
             if(paneId === 'pane-pay') {
                 loadFeeInputsFromStorage();
                 renderPaymentList();
@@ -497,8 +552,6 @@
                     }
                 });
             }
-            renderStudentList();
-            renderPaymentList();
 
             let attData = await fetchSheetData("attendance");
             attendance = [];
@@ -513,6 +566,9 @@
                     inst: a.inst || ''
                 }));
             }
+
+            renderStudentList();
+            renderPaymentList();
             renderTable();
             document.getElementById('loading-overlay').style.display = 'none';
         }
@@ -686,12 +742,13 @@
 
             let date = new Date().toLocaleDateString();
             let time = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-            let alreadyMarked = attendance.some(a => a.id === studentId && a.date === date);
+            let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, date));
 
             if(!alreadyMarked) {
                 let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date, grade: std.grade, inst: std.inst };
                 attendance.push(attRecord);
                 renderTable();
+                renderPaymentList();
 
                 await apiCall({ sheet: 'attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, date, time] });
                 
@@ -848,6 +905,20 @@
                     let matchesQuery = !query || id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query);
                     if(matchesQuery) {
                         count++;
+                        let monthAttList = getStudentMonthAttendance(id, endY, endM);
+                        let attCount = monthAttList.length;
+                        let isExpanded = expandedAttStudentIds.has(id);
+                        let attBadgeHtml = `<span class="badge-att" onclick="toggleStudentAttDetail('${id}')" title="පැමිණි දින බලන්න">📅 ${endM}: දින ${attCount}</span>`;
+                        let attDatesHtml = '';
+                        if (isExpanded) {
+                            if (attCount === 0) {
+                                attDatesHtml = `<div class="att-dates-box">${endY} ${endM} මාසයේ පැමිණීම් නැත.</div>`;
+                            } else {
+                                let listItems = monthAttList.map(item => `• ${item.date}${item.time ? ` (${item.time})` : ''}`).join('<br>');
+                                attDatesHtml = `<div class="att-dates-box"><b>${endM} පැමිණි දින:</b><br>${listItems}</div>`;
+                            }
+                        }
+
                         let isFree = (s.cardType === 'Free');
                         let payVal = s.payments ? s.payments[targetKey] : undefined;
                         let isPaidThisMonth = !!payVal;
@@ -855,7 +926,7 @@
                         if(isFree) {
                             tbody.innerHTML += `
                                 <tr>
-                                    <td style="text-align:left; padding-left:8px;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small></td>
+                                    <td style="text-align:left; padding-left:8px; white-space:normal;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small><br>${attBadgeHtml}${attDatesHtml}</td>
                                     <td><span class="badge-free">Free Card</span></td>
                                     <td><small style="color:#94a3b8;">නොමිලේ</small></td>
                                 </tr>
@@ -897,7 +968,7 @@
 
                             tbody.innerHTML += `
                                 <tr>
-                                    <td style="text-align:left; padding-left:8px;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small>${arrearsBadge}</td>
+                                    <td style="text-align:left; padding-left:8px; white-space:normal;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small>${arrearsBadge}<br>${attBadgeHtml}${attDatesHtml}</td>
                                     <td><span style="color:${statusColor}; font-weight:bold;">${statusText}</span></td>
                                     <td>
                                         <button class="${btnClass}" style="padding:5px 6px; font-size:11px; width:auto; margin:0;" onclick="togglePayment('${id}')">${btnText}</button>
@@ -953,19 +1024,22 @@
                 if(s.inst === selectedInst && s.grade === selectedGrade) {
                     let isFree = (s.cardType === 'Free');
                     let arrears = getStudentArrears(s, startY, startM, endY, endM, defaultFee);
+                    let monthAttList = getStudentMonthAttendance(id, endY, endM);
+                    let attDatesText = monthAttList.map(x => `${x.date} (${x.time})`).join(' | ');
                     
                     let statusStr = isFree ? "Free Card" : `අරියස් මාස: ${arrears.count}, මුළු Rs.${arrears.amount}`;
                     filteredList.push({
-                        id: id, name: s.name, phone: s.phone, grade: s.grade, inst: s.inst, status: statusStr
+                        id: id, name: s.name, phone: s.phone, grade: s.grade, inst: s.inst, status: statusStr,
+                        attCount: monthAttList.length, attDates: attDatesText
                     });
                 }
             });
 
             if(filteredList.length === 0) { alert("බාගත කිරීමට ළමුන්ගේ දත්ත නොමැත."); return; }
 
-            let csv = `ID,නම,දුරකථන අංකය,පන්තිය,ආයතනය,කාල සීමාව (${startM} ${startY} සිට ${endM} ${endY}),අරියස් විස්තරය\n`;
+            let csv = `ID,නම,දුරකථන අංකය,පන්තිය,ආයතනය,කාල සීමාව (${startM} ${startY} සිට ${endM} ${endY}),අරියස් විස්තරය,${endM} පැමිණි දින ගණන,${endM} පැමිණි දින\n`;
             filteredList.forEach(item => {
-                csv += `"${item.id}","${item.name}","${item.phone}","${item.grade}","${item.inst}","${startM} ${startY} සිට ${endM} ${endY}","${item.status}"\n`;
+                csv += `"${item.id}","${item.name}","${item.phone}","${item.grade}","${item.inst}","${startM} ${startY} සිට ${endM} ${endY}","${item.status}","${item.attCount}","${item.attDates}"\n`;
             });
 
             let blob = new Blob(["\ufeff", csv], { type: 'text/csv;charset=utf-8;' });
@@ -976,18 +1050,34 @@
         }
 
         window.renderTable = function() {
-            let wrapper = document.getElementById('attendance-table-wrapper');
-            if(!wrapper || wrapper.style.display === 'none') return;
-
-            let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
             let instEl = document.getElementById('filter-att-inst');
             let gradeEl = document.getElementById('filter-att-grade');
             if(!instEl || !gradeEl) return;
 
             let inst = instEl.value;
             let grade = gradeEl.value;
+            let todayStr = new Date().toLocaleDateString();
 
-            attendance.slice().reverse().filter(a => a.inst === inst && (grade === "සියල්ල" || a.grade === grade)).forEach(row => {
+            let todayRows = attendance.slice().reverse().filter(a =>
+                a.inst === inst &&
+                (grade === "සියල්ල" || a.grade === grade) &&
+                isSameDay(a.date, todayStr)
+            );
+
+            let countBadge = document.getElementById('today-att-count');
+            if(countBadge) countBadge.innerText = todayRows.length;
+
+            let wrapper = document.getElementById('attendance-table-wrapper');
+            if(!wrapper || wrapper.style.display === 'none') return;
+
+            let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
+
+            if (todayRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px;">අද දිනට පැමිණීම් සටහන් වී නැත.</td></tr>`;
+                return;
+            }
+
+            todayRows.forEach(row => {
                 let actionBtns = '';
                 let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
                 
@@ -1024,7 +1114,7 @@
 
         window.showDailyReport = function() {
             let today = new Date().toLocaleDateString();
-            let count = attendance.filter(a => a.date === today).length;
+            let count = attendance.filter(a => isSameDay(a.date, today)).length;
             let box = document.getElementById('report-view-box');
             box.style.display = 'block';
             box.innerHTML = `🗓️ <b>අද දින (${today}):</b> මුළු පැමිණීම <b>${count}</b> කි.`;
@@ -1035,7 +1125,7 @@
             let currentYear = new Date().getFullYear();
             let count = attendance.filter(a => {
                 let d = new Date(a.date);
-                return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+                return !isNaN(d.getTime()) && d.getMonth() === currentMonth && d.getFullYear() === currentYear;
             }).length;
             let box = document.getElementById('report-view-box');
             box.style.display = 'block';
