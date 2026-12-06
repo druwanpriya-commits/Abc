@@ -559,7 +559,7 @@
 
             let instData = await fetchSheetData("institutes");
             if(instData && instData.length > 0) {
-                institutes = instData.map(i => i.name).filter(Boolean);
+                institutes = instData.map(i => i.name || i.institute || '').filter(Boolean);
             }
             populateInstitutes();
 
@@ -567,7 +567,8 @@
             students = {};
             if(stdData) {
                 stdData.forEach(s => {
-                    if(s.id) {
+                    let stdId = s.id || s.ID;
+                    if(stdId) {
                         let paymentsObj = {};
                         if(s.payments) {
                             try {
@@ -580,11 +581,11 @@
                             }
                         }
                         
-                        students[String(s.id)] = {
+                        students[String(stdId)] = {
                             name: s.name || '',
                             phone: s.phone || '',
                             grade: s.grade || '',
-                            inst: s.inst || '',
+                            inst: s.inst || s.institute || '',
                             payments: paymentsObj,
                             cardType: s.cardType || 'Normal'
                         };
@@ -595,15 +596,24 @@
             let attData = await fetchSheetData("attendance");
             attendance = [];
             if(attData) {
-                attendance = attData.map(a => ({
-                    id: String(a.id || ''),
-                    name: a.name || '',
-                    phone: a.phone || '',
-                    time: a.time || '',
-                    date: a.date || a.attendance || '',
-                    grade: a.grade || '',
-                    inst: a.inst || ''
-                }));
+                attendance = attData.map(a => {
+                    let rawInst = a.inst || a.institute || '';
+                    let rawGrade = a.grade || '';
+                    let rawId = String(a.id || a.ID || '').trim();
+                    if ((!rawInst || !rawGrade) && rawId && students[rawId]) {
+                        if (!rawInst) rawInst = students[rawId].inst || '';
+                        if (!rawGrade) rawGrade = students[rawId].grade || '';
+                    }
+                    return {
+                        id: rawId,
+                        name: a.name || (rawId && students[rawId] ? students[rawId].name : ''),
+                        phone: a.phone || (rawId && students[rawId] ? students[rawId].phone : ''),
+                        time: a.time || '',
+                        date: a.date || a.attendance || '',
+                        grade: rawGrade,
+                        inst: rawInst
+                    };
+                });
             }
 
             renderStudentList();
@@ -1269,11 +1279,7 @@
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
             if (todayRows.length === 0) {
-                let sample = attendance.length > 0 ? attendance[attendance.length - 1] : null;
-                let debugInfo = sample
-                    ? `<br><small style="color:#64748b; font-size:10px;">Sheet Rows: ${attendance.length} | Last: d="${sample.date}" inst="${sample.inst}" g="${sample.grade}" | Today: "${todayStr}"</small>`
-                    : `<br><small style="color:#64748b; font-size:10px;">Sheet Rows: 0 | Today: "${todayStr}"</small>`;
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">අද දිනට පැමිණීම් සටහන් වී නැත.${debugInfo}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px;">අද දිනට පැමිණීම් සටහන් වී නැත.</td></tr>`;
                 return;
             }
 
