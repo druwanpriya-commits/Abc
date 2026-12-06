@@ -1403,7 +1403,6 @@
             let grade = String(gradeEl.value || '').trim();
             let targetDate = getSelectedAttendanceDate();
             let selectedDateStr = targetDate.toLocaleDateString();
-            let todayStr = new Date().toLocaleDateString();
 
             let countLabelEl = document.getElementById('att-count-label');
             if (countLabelEl) {
@@ -1427,10 +1426,11 @@
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
             if (dayRows.length === 0) {
+                let sampleDates = attendance.slice(-3).map((r, i) => `[${i}] d="${r.date}" inst="${r.inst}" g="${r.grade}"`).join(' || ');
                 let emptyMsg = isSameDay(targetDate, new Date())
                     ? "අද දිනට පැමිණීම් සටහන් වී නැත."
                     : `${selectedDateStr} දිනට පැමිණීම් සටහන් වී නැත.`;
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">${emptyMsg}<br><small style="color:#64748b; font-size:10px;">Rows: ${attendance.length} | Selected: "${selectedDateStr}" | Today: "${todayStr}"</small></td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">${emptyMsg}<br><small style="color:#64748b; font-size:10px;">Rows: ${attendance.length} | ${sampleDates}</small></td></tr>`;
                 return;
             }
 
