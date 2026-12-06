@@ -141,13 +141,13 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
                         <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">ලකුණු ඉදිරියට යාම (Trend)</h3>
-                        <div class="relative w-full h-56">
+                        <div class="relative w-full h-56 lg:h-72">
                             <canvas id="lineChart"></canvas>
                         </div>
                     </div>
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
                         <h3 class="text-xs font-bold text-slate-600 mb-3 uppercase tracking-wider">Student Score vs Class Average</h3>
-                        <div class="relative w-full h-56">
+                        <div class="relative w-full h-56 lg:h-72">
                             <canvas id="barChart"></canvas>
                         </div>
                     </div>
@@ -188,7 +188,7 @@
                 <div class="space-y-3">
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය (Institute Name)</label>
-                        <input type="text" id="stuInstitute" placeholder="උදා: Success A/L Institute" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        <input type="text" id="stuInstitute" placeholder="උදා: විමංසා" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-slate-600">ශ්‍රේණිය (Grade / Class)</label>
@@ -204,8 +204,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍ය ID (උදා: STU001)</label>
-                        <input type="text" id="stuId" placeholder="STU001" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
+                        <label class="block text-xs font-semibold mb-1 text-slate-600">ශිෂ්‍ය ID</label>
+                        <input type="text" id="stuId" placeholder="උදා: STU001" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-slate-600">සම්පූර්ණ නම</label>
@@ -217,7 +217,7 @@
 
             <!-- Add Exam Marks -->
             <div class="bg-white p-6 rounded-2xl shadow-lg border border-slate-200">
-                <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">2. ලකුණු ඇතුළත් කිරීම</h2>
+                <h2 class="text-lg font-bold mb-4 border-b pb-2 text-indigo-900">2. ලකුණු / Absent ඇතුළත් කිරීම</h2>
                 <div class="space-y-3">
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-slate-600">ආයතනය තෝරන්න</label>
@@ -254,7 +254,14 @@
                         <label class="block text-xs font-semibold mb-1 text-slate-600">ලකුණ (0-100)</label>
                         <input type="number" id="examScore" placeholder="85" min="0" max="100" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm focus:outline-indigo-500">
                     </div>
-                    <button onclick="addMarks()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-semibold shadow">ලකුණු Save කරන්න</button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <button onclick="addMarks(false)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded-lg text-xs font-bold shadow">
+                            ✓ ලකුණ Save කරන්න
+                        </button>
+                        <button type="button" onclick="addMarks(true)" class="w-full bg-amber-600 hover:bg-amber-700 text-white py-2.5 px-3 rounded-lg text-xs font-bold shadow">
+                            🚫 Absent ලෙස Save
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -414,6 +421,24 @@
             renderLessonBankList();
             fetchDataFromSheet();
         };
+
+        // Helper: Check whether a record item is "Absent"
+        function isAbsentRecord(m) {
+            if (!m) return false;
+            if (m.isAbsent === true || m.absent === true) return true;
+            const rawStr = String(m.score ?? m.grade ?? m.status ?? "").trim().toLowerCase();
+            return rawStr === "absent" || rawStr === "ab";
+        }
+
+        // Helper: Return valid numeric score (0-100) or null if Absent/invalid/timestamp
+        function getValidNumericScore(m) {
+            if (!m || isAbsentRecord(m)) return null;
+            const num = Number(m.score);
+            if (isNaN(num) || !isFinite(num)) return null;
+            // Guard against accidental timestamps or corrupted numbers outside 0..100
+            if (num < 0 || num > 100) return null;
+            return num;
+        }
 
         function switchSection(sectionName) {
             const sections = ["dashboard", "entry", "tiers", "lessons"];
@@ -662,11 +687,15 @@
         }
 
         function getStudentScoreForTier(stuId, metric) {
-            const sMarks = marksData.filter(m => m.stuId === stuId && !isNaN(Number(m.score)));
-            if (sMarks.length === 0) return null;
-            if (metric === "latest") return Number(sMarks[sMarks.length - 1].score);
-            const sum = sMarks.reduce((acc, m) => acc + Number(m.score), 0);
-            return Number((sum / sMarks.length).toFixed(1));
+            const validMarks = marksData
+                .filter(m => m.stuId === stuId)
+                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
+                .filter(m => m.numScore !== null);
+
+            if (validMarks.length === 0) return null;
+            if (metric === "latest") return validMarks[validMarks.length - 1].numScore;
+            const sum = validMarks.reduce((acc, m) => acc + m.numScore, 0);
+            return Number((sum / validMarks.length).toFixed(1));
         }
 
         function setActiveTier(tier) {
@@ -922,38 +951,71 @@
             return 'F';
         }
 
-        async function addMarks() {
+        async function addMarks(markAsAbsent = false) {
             const stuId = document.getElementById('marksStuSelect').value;
             const exam = document.getElementById('examName').value.trim();
-            const score = parseFloat(document.getElementById('examScore').value);
 
-            if(!stuId || !exam || isNaN(score)) return alert("කරුණාකර සියලු විස්තර, Test/පාඩම් Code එක සහ ලකුණු ඇතුළත් කරන්න!");
+            if (!stuId || !exam) {
+                return alert("කරුණාකර ශිෂ්‍යයා සහ Test/පාඩම් Code එක (උදා: T1) තෝරන්න හෝ ඇතුළත් කරන්න!");
+            }
 
-            const grade = calculateGrade(score);
-            setLoading(true, "ලකුණු Google Sheet එකට Save වෙමින්...");
+            let scoreValue = "Absent";
+            let gradeValue = "Absent";
+
+            if (!markAsAbsent) {
+                const rawScore = document.getElementById('examScore').value.trim();
+                if (rawScore === "" || rawScore.toLowerCase() === "absent" || rawScore.toLowerCase() === "ab") {
+                    scoreValue = "Absent";
+                    gradeValue = "Absent";
+                } else {
+                    const numScore = parseFloat(rawScore);
+                    if (isNaN(numScore) || numScore < 0 || numScore > 100) {
+                        return alert("කරුණාකර 0 සිට 100 දක්වා වලංගු ලකුණක් ඇතුළත් කරන්න (හෝ Absent ලෙස Save කරන්න)!");
+                    }
+                    scoreValue = numScore;
+                    gradeValue = calculateGrade(numScore);
+                }
+            }
+
+            setLoading(true, markAsAbsent ? "Absent තොරතුරු Google Sheet එකට Save වෙමින්..." : "ලකුණු Google Sheet එකට Save වෙමින්...");
             try {
                 await fetch(SCRIPT_URL, {
                     method: "POST",
-                    body: JSON.stringify({ action: "addMarks", stuId, exam, score, grade })
+                    body: JSON.stringify({
+                        action: "addMarks",
+                        stuId,
+                        exam,
+                        score: scoreValue,
+                        grade: gradeValue,
+                        isAbsent: scoreValue === "Absent"
+                    })
                 });
 
-                const existingIdx = marksData.findIndex(m => m.stuId === stuId && m.exam.toLowerCase() === exam.toLowerCase());
+                const newRecord = {
+                    stuId,
+                    exam,
+                    score: scoreValue,
+                    grade: gradeValue,
+                    isAbsent: scoreValue === "Absent"
+                };
+
+                const existingIdx = marksData.findIndex(m => m.stuId === stuId && String(m.exam).toLowerCase() === exam.toLowerCase());
                 if (existingIdx >= 0) {
-                    marksData[existingIdx] = { stuId, exam, score, grade };
+                    marksData[existingIdx] = newRecord;
                 } else {
-                    marksData.push({ stuId, exam, score, grade });
+                    marksData.push(newRecord);
                 }
 
                 renderTierSection();
                 clearExamInput();
-                alert("ලකුණු සාර්ථකව Save විය!");
+                alert(scoreValue === "Absent" ? `${exam} සඳහා Absent ලෙස Save විය!` : "ලකුණු සාර්ථකව Save විය!");
 
                 if(document.getElementById('viewStuSelect').value === stuId) {
                     loadStudentDashboard();
                 }
             } catch (error) {
                 console.error(error);
-                alert("ලකුණු Save කිරීමේදී දෝෂයක් ඇති විය!");
+                alert("Save කිරීමේදී දෝෂයක් ඇති විය!");
             } finally {
                 setLoading(false);
             }
@@ -1014,9 +1076,12 @@
 
         function getClassAverage(examName, institute, grade) {
             const targetStudentIds = students.filter(s => s.institute === institute && s.grade === grade).map(s => s.id);
-            const examScores = marksData.filter(m => m.exam === examName && targetStudentIds.includes(m.stuId)).map(m => m.score);
+            const examScores = marksData
+                .filter(m => m.exam === examName && targetStudentIds.includes(m.stuId))
+                .map(m => getValidNumericScore(m))
+                .filter(v => v !== null);
             
-            if(examScores.length === 0) return 0;
+            if(examScores.length === 0) return "-";
             const sum = examScores.reduce((a, b) => a + b, 0);
             return (sum / examScores.length).toFixed(1);
         }
@@ -1044,16 +1109,24 @@
                 return;
             }
 
-            const recentFails = studentMarks.slice(-2).filter(m => m.score < 40).length;
+            const validScoresList = studentMarks
+                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
+                .filter(m => m.numScore !== null);
+
+            const recentFails = validScoresList.slice(-2).filter(m => m.numScore < 40).length;
             if(recentFails >= 2) {
                 document.getElementById('alertBox').classList.remove('hidden');
             } else {
                 document.getElementById('alertBox').classList.add('hidden');
             }
 
-            const totalScore = studentMarks.reduce((acc, curr) => acc + curr.score, 0);
-            const avgScore = totalScore / studentMarks.length;
-            document.getElementById('gradeBadge').innerText = `Overall Grade: ${calculateGrade(avgScore)} (${avgScore.toFixed(1)}%)`;
+            if (validScoresList.length > 0) {
+                const totalScore = validScoresList.reduce((acc, curr) => acc + curr.numScore, 0);
+                const avgScore = totalScore / validScoresList.length;
+                document.getElementById('gradeBadge').innerText = `Overall Grade: ${calculateGrade(avgScore)} (${avgScore.toFixed(1)}% | ${validScoresList.length} Tests)`;
+            } else {
+                document.getElementById('gradeBadge').innerText = 'Overall Grade: Absent / N/A';
+            }
 
             const exams = [];
             const scores = [];
@@ -1062,18 +1135,34 @@
             studentMarks.forEach(m => {
                 const classAvg = getClassAverage(m.exam, stu.institute, stu.grade);
                 const fullLabel = getLessonDisplayName(stu.grade, m.exam);
-                exams.push(fullLabel);
-                scores.push(m.score);
-                classAverages.push(classAvg);
+                const absent = isAbsentRecord(m);
+                const validNum = getValidNumericScore(m);
 
-                tbody.innerHTML += `
-                    <tr class="border-b border-slate-100 hover:bg-slate-50">
-                        <td class="p-3 border border-slate-200 font-medium">${fullLabel}</td>
-                        <td class="p-3 border border-slate-200">${m.score}</td>
-                        <td class="p-3 border border-slate-200 font-bold ${m.score < 40 ? 'text-red-500' : 'text-green-600'}">${m.grade}</td>
-                        <td class="p-3 border border-slate-200 text-slate-500">${classAvg}</td>
-                    </tr>
-                `;
+                exams.push(fullLabel);
+                scores.push(validNum !== null ? validNum : null);
+                classAverages.push(classAvg !== "-" ? Number(classAvg) : null);
+
+                if (absent) {
+                    tbody.innerHTML += `
+                        <tr class="border-b border-slate-100 bg-amber-50/40 hover:bg-amber-50/80">
+                            <td class="p-3 border border-slate-200 font-medium">${fullLabel}</td>
+                            <td class="p-3 border border-slate-200"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">Absent</span></td>
+                            <td class="p-3 border border-slate-200 text-slate-500 font-semibold">-</td>
+                            <td class="p-3 border border-slate-200 text-slate-500">${classAvg}</td>
+                        </tr>
+                    `;
+                } else {
+                    const displayScore = validNum !== null ? validNum : "-";
+                    const displayGrade = validNum !== null ? calculateGrade(validNum) : "-";
+                    tbody.innerHTML += `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50">
+                            <td class="p-3 border border-slate-200 font-medium">${fullLabel}</td>
+                            <td class="p-3 border border-slate-200">${displayScore}</td>
+                            <td class="p-3 border border-slate-200 font-bold ${validNum !== null && validNum < 40 ? 'text-red-500' : 'text-green-600'}">${displayGrade}</td>
+                            <td class="p-3 border border-slate-200 text-slate-500">${classAvg}</td>
+                        </tr>
+                    `;
+                }
             });
 
             renderCharts(exams, scores, classAverages);
@@ -1093,6 +1182,7 @@
                         data: studentScores,
                         borderColor: '#4f46e5',
                         backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        spanGaps: false,
                         fill: true,
                         tension: 0.3
                     }]
@@ -1120,25 +1210,47 @@
             if (!stu) return alert("කරුණාකර මුලින්ම ශිෂ්‍යයෙකු තෝරන්න!");
 
             const studentMarks = marksData.filter(m => m.stuId === stuId);
-            const totalScore = studentMarks.reduce((acc, curr) => acc + curr.score, 0);
-            const avgScore = studentMarks.length ? (totalScore / studentMarks.length).toFixed(1) : "0.0";
-            const overallGrade = studentMarks.length ? calculateGrade(Number(avgScore)) : "N/A";
+            const validScoresList = studentMarks
+                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
+                .filter(m => m.numScore !== null);
+
+            const avgScore = validScoresList.length
+                ? (validScoresList.reduce((acc, curr) => acc + curr.numScore, 0) / validScoresList.length).toFixed(1)
+                : null;
+            const overallGrade = avgScore !== null ? calculateGrade(Number(avgScore)) : "Absent / N/A";
+            const badgeText = avgScore !== null ? `Overall: ${overallGrade} (${avgScore}%)` : `Overall: ${overallGrade}`;
 
             const lineCanvas = document.getElementById('lineChart');
             const barCanvas = document.getElementById('barChart');
-            const lineImg = lineCanvas && studentMarks.length ? `<img src="${lineCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
-            const barImg = barCanvas && studentMarks.length ? `<img src="${barCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
+            const lineImg = lineCanvas && validScoresList.length ? `<img src="${lineCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
+            const barImg = barCanvas && validScoresList.length ? `<img src="${barCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
 
             const rowsHtml = studentMarks.length
                 ? studentMarks.map(m => {
                     const classAvg = getClassAverage(m.exam, stu.institute, stu.grade);
                     const fullLabel = getLessonDisplayName(stu.grade, m.exam);
-                    const gradeColor = m.score < 40 ? "#dc2626" : "#16a34a";
+                    const absent = isAbsentRecord(m);
+                    const validNum = getValidNumericScore(m);
+
+                    if (absent) {
+                        return `
+                            <tr style="background:#fffbeb;">
+                                <td style="border:1px solid #cbd5e1;padding:7px 10px;">${fullLabel}</td>
+                                <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:#b45309;">Absent</td>
+                                <td style="border:1px solid #cbd5e1;padding:7px 10px;color:#64748b;">-</td>
+                                <td style="border:1px solid #cbd5e1;padding:7px 10px;">${classAvg}</td>
+                            </tr>`;
+                    }
+
+                    const displayScore = validNum !== null ? validNum : "-";
+                    const displayGrade = validNum !== null ? calculateGrade(validNum) : "-";
+                    const gradeColor = validNum !== null && validNum < 40 ? "#dc2626" : "#16a34a";
+
                     return `
                         <tr>
                             <td style="border:1px solid #cbd5e1;padding:7px 10px;">${fullLabel}</td>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:600;">${m.score}</td>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:${gradeColor};">${m.grade}</td>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:600;">${displayScore}</td>
+                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:${gradeColor};">${displayGrade}</td>
                             <td style="border:1px solid #cbd5e1;padding:7px 10px;">${classAvg}</td>
                         </tr>`;
                 }).join("")
@@ -1151,7 +1263,7 @@
                         <p style="font-size:13px;color:#475569;margin:4px 0 0;">ආයතනය: ${stu.institute} | ශ්‍රේණිය: ${stu.grade} | ID: ${stu.id}</p>
                     </div>
                     <div style="background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;">
-                        Overall: ${overallGrade} (${avgScore}%)
+                        ${badgeText}
                     </div>
                 </div>
 
