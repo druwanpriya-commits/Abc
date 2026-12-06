@@ -93,12 +93,16 @@
                     <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                 </select>
             </div>
+            <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
             <button class="btn btn-success" style="margin-bottom:10px;" onclick="exportToExcel()">📥 පැමිණීම් වාර්තාව (.CSV)</button>
-            <div class="table-responsive">
-                <table>
-                    <thead><tr><th style="width:40%">නම</th><th style="width:22%">වේලාව</th><th style="width:38%">පණිවිඩය</th></tr></thead>
-                    <tbody id="attendance-table"></tbody>
-                </table>
+
+            <div id="attendance-table-wrapper" style="display: none;">
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th style="width:40%">නම</th><th style="width:22%">වේලාව</th><th style="width:38%">පණිවිඩය</th></tr></thead>
+                        <tbody id="attendance-table"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -290,6 +294,7 @@
         let institutes = ["විමංසා", "නැණස"];
         let students = {};
         let attendance = [];
+        let showAttendanceListFlag = false;
         let showPaymentListFlag = true;
         let showStudentListFlag = false;
 
@@ -728,6 +733,13 @@
             document.getElementById('manual-search-results').innerHTML = '';
         }
 
+        window.toggleAttendanceList = function() {
+            showAttendanceListFlag = !showAttendanceListFlag;
+            let wrapper = document.getElementById('attendance-table-wrapper');
+            if(wrapper) wrapper.style.display = showAttendanceListFlag ? 'block' : 'none';
+            if(showAttendanceListFlag) renderTable();
+        }
+
         window.togglePaymentList = function() {
             showPaymentListFlag = !showPaymentListFlag;
             let wrapper = document.getElementById('payment-table-wrapper');
@@ -861,7 +873,6 @@
                             let msgBtnsHtml = '';
                             if (s.phone) {
                                 if (isPaidThisMonth) {
-                                    // කාඩ් ගත්ත බව දැනුම් දෙන SMS & WhatsApp බොත්තම්
                                     let paidMsg = `පන්ති ගාස්තු ගෙවීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${s.name} (${s.grade}) ${endY} ${endM} මාසය සඳහා පන්ති කාඩ්පත (Rs. ${paidAmt}) ලබා ගන්නා ලදී. ස්තූතියි! - හිතන අයගේ ගණන් පන්තිය`;
                                     msgBtnsHtml = `
                                         <div class="msg-btn-group">
@@ -870,7 +881,6 @@
                                         </div>
                                     `;
                                 } else {
-                                    // කාඩ් නොගත්ත / අරියස් මතක් කිරීමේ SMS & WhatsApp බොත්තම්
                                     let dueAmount = arrears.amount > 0 ? arrears.amount : defaultClassFee;
                                     let dueMonths = arrears.count > 0 ? arrears.count : 1;
                                     let unpaidMsg = `පන්ති ගාස්තු මතක් කිරීමයි: ඔබගේ දරුවා වන ${s.name} (${s.grade}) ${startM} ${startY}–${endM} ${endY} කාලයට අදාළව පන්ති කාඩ්පත ලබාගෙන නොමැත (අරියස් මාස: ${dueMonths}, මුළු මුදල: Rs. ${dueAmount}). කරුණාකර ඉදිරි පන්ති දිනයේදී කාඩ්පත ලබා ගන්න. - හිතන අයගේ ගණන් පන්තිය`;
@@ -966,6 +976,9 @@
         }
 
         window.renderTable = function() {
+            let wrapper = document.getElementById('attendance-table-wrapper');
+            if(!wrapper || wrapper.style.display === 'none') return;
+
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
             let instEl = document.getElementById('filter-att-inst');
             let gradeEl = document.getElementById('filter-att-grade');
