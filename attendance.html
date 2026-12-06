@@ -119,7 +119,7 @@
             <div id="attendance-table-wrapper" style="display: block;">
                 <div class="table-responsive">
                     <table>
-                        <thead><tr><th style="width:40%">නම</th><th style="width:22%">වේලාව</th><th style="width:38%">පණිවිඩය</th></tr></thead>
+                        <thead><tr><th style="width:36%">නම</th><th style="width:20%">වේලාව</th><th style="width:44%">පණිවිඩය / ඉවත්</th></tr></thead>
                         <tbody id="attendance-table"></tbody>
                     </table>
                 </div>
@@ -355,7 +355,8 @@
             let str = String(dateInput).trim();
             if (!str) return null;
 
-            // 1. ISO timestamp (e.g. "2026-12-06T18:30:00.000Z") -> convert to local date (+05:30)
+            // 1. ISO timestamp (e.g. "2026-07-11T18:30:00.000Z" or "2026-12-06T18:30:00.000Z")
+            // Convert to local (+05:30) date first
             if (str.includes('T')) {
                 let parsedIso = new Date(str);
                 if (!isNaN(parsedIso.getTime())) {
@@ -372,13 +373,17 @@
                 return new Date(y, m, d);
             }
 
-            // 3. DD/MM/YYYY (e.g. "07/12/2026")
-            let dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-            if (dmyMatch) {
-                let d = parseInt(dmyMatch[1], 10);
-                let m = parseInt(dmyMatch[2], 10) - 1;
-                let y = parseInt(dmyMatch[3], 10);
-                return new Date(y, m, d);
+            // 3. Slash/Dash date: if first part <= 12 and second part > 12 (e.g. "07/12/2026" stored as MM/DD/YYYY in Sheets),
+            // treat as MM/DD/YYYY; otherwise DD/MM/YYYY
+            let slashMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if (slashMatch) {
+                let p1 = parseInt(slashMatch[1], 10);
+                let p2 = parseInt(slashMatch[2], 10);
+                let y = parseInt(slashMatch[3], 10);
+                if (p1 <= 12 && p2 > 12) {
+                    return new Date(y, p1 - 1, p2);
+                }
+                return new Date(y, p2 - 1, p1);
             }
 
             let parsed = new Date(str);
@@ -830,7 +835,7 @@
             playBeep();
 
             let now = new Date();
-            let isoDate = toInputDateValue(now); // Always YYYY-MM-DD (unambiguous in Google Sheets)
+            let isoDate = toInputDateValue(now);
             let time = now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
             let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, isoDate));
 
@@ -849,6 +854,19 @@
             } else {
                 statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
             }
+        }
+
+        window.removeAttendanceRecord = async function(studentId, dateVal, studentName) {
+            let displayName = studentName || (students[studentId] ? students[studentId].name : studentId);
+            if (!confirm(`"${displayName}" (${studentId}) ගේ මෙම දින පැමිණීම ලැයිස්තුවෙන් ඉවත් කරන්නද?`)) {
+                return;
+            }
+
+            attendance = attendance.filter(a => !(String(a.id).trim() === String(studentId).trim() && isSameDay(a.date, dateVal)));
+            renderTable();
+            renderPaymentList();
+
+            await apiCall({ sheet: 'attendance', action: 'delete', id: studentId, date: dateVal });
         }
 
         try {
@@ -1447,6 +1465,10 @@
                 let actionBtns = '';
                 let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
                 let displayDate = (parseAnyDate(row.date) || new Date()).toLocaleDateString();
+                let safeId = String(row.id || '').replace(/'/g, "\\'");
+                let safeDate = String(row.date || '').replace(/'/g, "\\'");
+                let safeName = String(row.name || '').replace(/'/g, "\\'");
+                let delBtn = `<button class="btn btn-danger" style="padding:4px 6px; font-size:11px; margin:0; width:auto;" title="ඉවත් කරන්න" onclick="removeAttendanceRecord('${safeId}', '${safeDate}', '${safeName}')">🗑️</button>`;
                 
                 if(studentPhone) {
                     let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${displayDate} දින ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
@@ -1454,13 +1476,14 @@
                     let waUrl = createWhatsAppLink(studentPhone, rawMsg);
 
                     actionBtns = `
-                        <div style="display:flex; gap:4px; justify-content:center;">
-                            <a href="${waUrl}" target="_blank" class="btn btn-whatsapp" style="padding:4px 6px; font-size:11px; text-decoration:none; margin:0; width:auto;">💬 WA</a>
-                            <a href="${smsUrl}" class="btn btn-sms" style="padding:4px 6px; font-size:11px; text-decoration:none; margin:0; width:auto;">📩 SMS</a>
+                        <div style="display:flex; gap:3px; justify-content:center;">
+                            <a href="${waUrl}" target="_blank" class="btn btn-whatsapp" style="padding:4px 5px; font-size:11px; text-decoration:none; margin:0; width:auto;">💬 WA</a>
+                            <a href="${smsUrl}" class="btn btn-sms" style="padding:4px 5px; font-size:11px; text-decoration:none; margin:0; width:auto;">📩 SMS</a>
+                            ${delBtn}
                         </div>
                     `;
                 } else {
-                    actionBtns = `<small style="color:#94a3b8;">අංකයක් නැත</small>`;
+                    actionBtns = `<div style="display:flex; gap:4px; justify-content:center; align-items:center;"><small style="color:#94a3b8;">අංකයක් නැත</small>${delBtn}</div>`;
                 }
                 tbody.innerHTML += `<tr><td>${row.name}</td><td>${row.time}</td><td>${actionBtns}</td></tr>`;
             });
