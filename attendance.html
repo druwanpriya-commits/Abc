@@ -91,7 +91,7 @@
         </div>
 
         <div class="container">
-            <h3 style="margin-top:0;">📋 අද දින පැමිණීම් ලැයිස්තුව</h3>
+            <h3 style="margin-top:0;">📋 පැමිණීම් ලැයිස්තුව</h3>
             <div class="filter-grid">
                 <select id="filter-att-inst" onchange="renderTable()"></select>
                 <select id="filter-att-grade" onchange="renderTable()">
@@ -100,8 +100,13 @@
                 </select>
             </div>
 
+            <div style="margin-top: 4px;">
+                <label style="font-size: 12px; color: #cbd5e1;">📅 දිනය තෝරන්න:</label>
+                <input type="date" id="filter-att-date" onchange="renderTable()">
+            </div>
+
             <div class="today-summary-bar">
-                <span style="color:#cbd5e1;">🗓️ අද පැමිණි ළමයි ගණන:</span>
+                <span id="att-count-label" style="color:#cbd5e1;">🗓️ තෝරාගත් දින පැමිණි ළමයි ගණන:</span>
                 <span id="today-att-count" class="today-count-pill">0</span>
             </div>
 
@@ -320,6 +325,26 @@
         const monthNamesSinhala = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
         let currentYearVal = new Date().getFullYear().toString();
         let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
+
+        function toInputDateValue(dateObj) {
+            let d = dateObj instanceof Date ? dateObj : new Date();
+            let y = d.getFullYear();
+            let m = String(d.getMonth() + 1).padStart(2, '0');
+            let day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function getSelectedAttendanceDate() {
+            let el = document.getElementById('filter-att-date');
+            if (el && el.value) {
+                let parts = el.value.split('-');
+                if (parts.length === 3) {
+                    return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                }
+            }
+            let now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        }
 
         function parseAnyDate(dateInput) {
             if (!dateInput) return null;
@@ -546,6 +571,11 @@
         }
 
         async function loadAllData() {
+            let dateInputEl = document.getElementById('filter-att-date');
+            if (dateInputEl && !dateInputEl.value) {
+                dateInputEl.value = toInputDateValue(new Date());
+            }
+
             let yEl = document.getElementById('pay-filter-year');
             let mEl = document.getElementById('pay-filter-month');
             let syEl = document.getElementById('start-year');
@@ -789,11 +819,15 @@
 
             playBeep();
 
-            let date = new Date().toLocaleDateString();
-            let time = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+            let now = new Date();
+            let date = now.toLocaleDateString();
+            let time = now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
             let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, date));
 
             if(!alreadyMarked) {
+                let dateInputEl = document.getElementById('filter-att-date');
+                if (dateInputEl) dateInputEl.value = toInputDateValue(now);
+
                 let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date, grade: std.grade, inst: std.inst };
                 attendance.push(attRecord);
                 renderTable();
@@ -883,21 +917,22 @@
             let gradeEl = document.getElementById('filter-att-grade');
             let inst = instEl ? String(instEl.value || '').trim() : '';
             let grade = gradeEl ? String(gradeEl.value || '').trim() : 'සියල්ල';
-            let todayStr = new Date().toLocaleDateString();
+            let targetDate = getSelectedAttendanceDate();
+            let dateStr = targetDate.toLocaleDateString();
 
-            let todayRows = attendance.filter(a =>
+            let dayRows = attendance.filter(a =>
                 String(a.inst || '').trim() === inst &&
                 (grade === "සියල්ල" || String(a.grade || '').trim() === grade) &&
-                isSameDay(a.date, todayStr)
+                isSameDay(a.date, targetDate)
             );
 
-            if (todayRows.length === 0) {
-                alert("PDF වාර්තාව සෑදීමට අද දිනට මෙම පන්තියේ පැමිණීම් සටහන් වී නැත.");
+            if (dayRows.length === 0) {
+                alert(`PDF වාර්තාව සෑදීමට ${dateStr} දිනට මෙම පන්තියේ පැමිණීම් සටහන් වී නැත.`);
                 return;
             }
 
             let rowsHtml = '';
-            todayRows.forEach((row, idx) => {
+            dayRows.forEach((row, idx) => {
                 rowsHtml += `
                     <tr>
                         <td style="text-align:center;">${idx + 1}</td>
@@ -921,7 +956,7 @@
                 <html lang="si">
                 <head>
                     <meta charset="UTF-8">
-                    <title>පැමිණීම් වාර්තාව - ${inst} - ${grade} (${todayStr})</title>
+                    <title>පැමිණීම් වාර්තාව - ${inst} - ${grade} (${dateStr})</title>
                     <style>
                         body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #111827; margin: 20px; }
                         .header-box { border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 14px; }
@@ -941,12 +976,12 @@
                         <div class="meta">
                             <b>ආයතනය:</b> ${inst} &nbsp;|&nbsp;
                             <b>ශ්‍රේණිය:</b> ${grade} &nbsp;|&nbsp;
-                            <b>දිනය:</b> ${todayStr}
+                            <b>දිනය:</b> ${dateStr}
                         </div>
                     </div>
 
                     <div class="summary-box">
-                        <b>පැමිණි ළමුන් ගණන:</b> ${todayRows.length}
+                        <b>පැමිණි ළමුන් ගණන:</b> ${dayRows.length}
                     </div>
 
                     <table>
@@ -1366,38 +1401,45 @@
 
             let inst = String(instEl.value || '').trim();
             let grade = String(gradeEl.value || '').trim();
+            let targetDate = getSelectedAttendanceDate();
+            let selectedDateStr = targetDate.toLocaleDateString();
             let todayStr = new Date().toLocaleDateString();
 
-            let todayRows = attendance.slice().reverse().filter(a =>
+            let countLabelEl = document.getElementById('att-count-label');
+            if (countLabelEl) {
+                countLabelEl.innerText = isSameDay(targetDate, new Date())
+                    ? "🗓️ අද පැමිණි ළමයි ගණන:"
+                    : `🗓️ ${selectedDateStr} පැමිණි ළමයි ගණන:`;
+            }
+
+            let dayRows = attendance.slice().reverse().filter(a =>
                 String(a.inst || '').trim() === inst &&
                 (grade === "සියල්ල" || String(a.grade || '').trim() === grade) &&
-                isSameDay(a.date, todayStr)
+                isSameDay(a.date, targetDate)
             );
 
-            let lastRec = attendance.length > 0 ? attendance[attendance.length - 1] : null;
-            let debugInfo = lastRec
-                ? `Rows: ${attendance.length} | Last: d="${lastRec.date}" inst="${lastRec.inst}" g="${lastRec.grade}" | Today: "${todayStr}"`
-                : `Rows: 0 | Today: "${todayStr}"`;
-
             let countBadge = document.getElementById('today-att-count');
-            if(countBadge) countBadge.innerText = todayRows.length;
+            if(countBadge) countBadge.innerText = dayRows.length;
 
             let wrapper = document.getElementById('attendance-table-wrapper');
             if(!wrapper || wrapper.style.display === 'none') return;
 
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
-            if (todayRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">අද දිනට පැමිණීම් සටහන් වී නැත.<br><small style="color:#64748b; font-size:10px;">${debugInfo}</small></td></tr>`;
+            if (dayRows.length === 0) {
+                let emptyMsg = isSameDay(targetDate, new Date())
+                    ? "අද දිනට පැමිණීම් සටහන් වී නැත."
+                    : `${selectedDateStr} දිනට පැමිණීම් සටහන් වී නැත.`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">${emptyMsg}<br><small style="color:#64748b; font-size:10px;">Rows: ${attendance.length} | Selected: "${selectedDateStr}" | Today: "${todayStr}"</small></td></tr>`;
                 return;
             }
 
-            todayRows.forEach(row => {
+            dayRows.forEach(row => {
                 let actionBtns = '';
                 let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
                 
                 if(studentPhone) {
-                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} අද දින (${row.date}) ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
+                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${row.date} දින ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
                     let smsUrl = createSmsLink(studentPhone, rawMsg);
                     let waUrl = createWhatsAppLink(studentPhone, rawMsg);
 
