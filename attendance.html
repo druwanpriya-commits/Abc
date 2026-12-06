@@ -49,6 +49,11 @@
         .dash-card { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; text-align: center; }
         .dash-card h4 { margin: 0 0 5px 0; font-size: 12px; color: #94a3b8; font-weight: normal; }
         .dash-card .dash-num { font-size: 18px; font-weight: bold; color: #f8fafc; }
+
+        .fee-box-card { background: #0f172a; padding: 8px; border-radius: 8px; border: 1px solid #334155; transition: 0.2s; }
+        .fee-box-card.active-fee { border: 2px solid var(--accent); background: #0d221c; }
+        .fee-box-card label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: bold; }
+        .fee-box-card input { margin: 0; padding: 6px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -160,11 +165,18 @@
                     <div class="dash-card"><h4>මුළු ආදායම</h4><div id="dash-total-revenue" class="dash-num" style="color: var(--warning);">Rs. 0</div></div>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
-                    <label id="fee-group-label" style="font-size: 12px; white-space: nowrap; margin:0;">පන්ති ගාස්තුව (රු.):</label>
-                    <input type="number" id="class-fee-input" value="1100" placeholder="1100" oninput="onFeeBoxInput()" style="padding: 6px; margin: 0; font-size: 13px;">
+                <!-- 6–9 සහ 10–11 සඳහා වෙන වෙනම ගාස්තු කොටු -->
+                <div class="filter-grid" style="margin-top: 8px;">
+                    <div id="fee-card-6-9" class="fee-box-card">
+                        <label>6–9 ගාස්තුව (රු.):</label>
+                        <input type="number" id="fee-input-6-9" value="1100" placeholder="1100" oninput="onFeeChange('6_9')">
+                    </div>
+                    <div id="fee-card-10-11" class="fee-box-card">
+                        <label>10–11 ගාස්තුව (රු.):</label>
+                        <input type="number" id="fee-input-10-11" value="1200" placeholder="1200" oninput="onFeeChange('10_11')">
+                    </div>
                 </div>
-                <div id="fee-save-hint" style="font-size: 11px; color: #94a3b8; margin-top: 4px; text-align: right;"></div>
+                <div id="fee-save-status" style="font-size: 11px; color: #94a3b8; margin-top: 4px; text-align: right;"></div>
             </div>
 
             <button class="btn btn-secondary" style="margin-top:10px;" onclick="togglePaymentList()">📋 ගෙවීම් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
@@ -282,72 +294,77 @@
         let currentYearVal = new Date().getFullYear().toString();
         let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
 
-        // ශ්‍රේණි කාණ්ඩ (6-9 සහ 10-11) සඳහා ගාස්තු localStorage මගින් සේව් කර පවත්වා ගැනීම
-        function getFeeGroupKey(grade) {
-            if (grade === "10 වසර" || grade === "11 වසර") {
-                return "fee_group_10_11";
-            }
-            return "fee_group_6_9";
+        function isSeniorGrade(grade) {
+            return grade === "10 වසර" || grade === "11 වසර";
         }
 
-        function getFeeGroupLabelText(grade) {
-            if (grade === "10 වසර" || grade === "11 වසර") {
-                return "10–11 ගාස්තුව (රු.):";
-            }
-            return "6–9 ගාස්තුව (රු.):";
-        }
-
-        function getSavedOrDefaultFee(grade) {
-            let groupKey = getFeeGroupKey(grade);
-            let defaultVal = (groupKey === "fee_group_10_11") ? 1200 : 1100;
-            let saved = localStorage.getItem(groupKey);
-            if (saved !== null && !isNaN(parseFloat(saved)) && parseFloat(saved) > 0) {
+        function getStoredFee(group) {
+            let key = group === '10_11' ? 'fee_group_10_11' : 'fee_group_6_9';
+            let defaultVal = group === '10_11' ? 1200 : 1100;
+            let saved = localStorage.getItem(key);
+            if (saved !== null && !isNaN(parseFloat(saved)) && parseFloat(saved) >= 0) {
                 return parseFloat(saved);
             }
             return defaultVal;
         }
 
-        function syncFeeBoxWithGrade() {
+        function loadFeeInputsFromStorage() {
+            let f69 = document.getElementById('fee-input-6-9');
+            let f1011 = document.getElementById('fee-input-10-11');
+            if (f69) f69.value = getStoredFee('6_9');
+            if (f1011) f1011.value = getStoredFee('10_11');
+            highlightActiveFeeCard();
+        }
+
+        function highlightActiveFeeCard() {
             let gradeEl = document.getElementById('pay-filter-grade');
-            let feeInput = document.getElementById('class-fee-input');
-            let labelEl = document.getElementById('fee-group-label');
-            let hintEl = document.getElementById('fee-save-hint');
-            if (!gradeEl || !feeInput) return;
+            let card69 = document.getElementById('fee-card-6-9');
+            let card1011 = document.getElementById('fee-card-10-11');
+            let statusEl = document.getElementById('fee-save-status');
+            if (!gradeEl || !card69 || !card1011) return;
 
-            let grade = gradeEl.value;
-            let feeVal = getSavedOrDefaultFee(grade);
-            feeInput.value = feeVal;
-
-            if (labelEl) {
-                labelEl.innerText = getFeeGroupLabelText(grade);
+            let isSenior = isSeniorGrade(gradeEl.value);
+            if (isSenior) {
+                card1011.classList.add('active-fee');
+                card69.classList.remove('active-fee');
+            } else {
+                card69.classList.add('active-fee');
+                card1011.classList.remove('active-fee');
             }
-            if (hintEl) {
-                let groupName = (getFeeGroupKey(grade) === "fee_group_10_11") ? "10–11 වසර" : "6–9 වසර";
-                hintEl.innerText = `💾 ${groupName} ගාස්තුව සේව් වී ඇත: Rs. ${feeVal}`;
+
+            if (statusEl) {
+                let v69 = getStoredFee('6_9');
+                let v1011 = getStoredFee('10_11');
+                statusEl.innerText = `💾 සේව් වී ඇති ගාස්තු — 6–9: Rs. ${v69} | 10–11: Rs. ${v1011}`;
             }
         }
 
-        window.onFeeBoxInput = function() {
-            let gradeEl = document.getElementById('pay-filter-grade');
-            let feeInput = document.getElementById('class-fee-input');
-            let hintEl = document.getElementById('fee-save-hint');
-            if (!gradeEl || !feeInput) return;
-
-            let val = parseFloat(feeInput.value);
+        window.onFeeChange = function(group) {
+            let inputId = group === '10_11' ? 'fee-input-10-11' : 'fee-input-6-9';
+            let storageKey = group === '10_11' ? 'fee_group_10_11' : 'fee_group_6_9';
+            let val = parseFloat(document.getElementById(inputId).value);
             if (!isNaN(val) && val >= 0) {
-                let groupKey = getFeeGroupKey(gradeEl.value);
-                localStorage.setItem(groupKey, val);
-                if (hintEl) {
-                    let groupName = (groupKey === "fee_group_10_11") ? "10–11 වසර" : "6–9 වසර";
-                    hintEl.innerText = `✅ ${groupName} සඳහා Rs. ${val} ස්ථිරව සේව් කරන ලදී`;
-                }
+                localStorage.setItem(storageKey, val);
+                highlightActiveFeeCard();
             }
             renderPaymentList();
         }
 
         window.onGradeSelectChange = function() {
-            syncFeeBoxWithGrade();
+            highlightActiveFeeCard();
             renderPaymentList();
+        }
+
+        function getActiveFeeForGrade(grade) {
+            if (isSeniorGrade(grade)) {
+                let el = document.getElementById('fee-input-10-11');
+                let val = el ? parseFloat(el.value) : getStoredFee('10_11');
+                return !isNaN(val) && val >= 0 ? val : getStoredFee('10_11');
+            } else {
+                let el = document.getElementById('fee-input-6-9');
+                let val = el ? parseFloat(el.value) : getStoredFee('6_9');
+                return !isNaN(val) && val >= 0 ? val : getStoredFee('6_9');
+            }
         }
 
         function playBeep() {
@@ -388,7 +405,7 @@
             document.getElementById(paneId).classList.add('active');
             btnEl.classList.add('active');
             if(paneId === 'pane-pay') {
-                syncFeeBoxWithGrade();
+                loadFeeInputsFromStorage();
                 renderPaymentList();
             }
             if(paneId === 'pane-std') renderStudentList();
@@ -430,7 +447,7 @@
             if(syEl) syEl.value = currentYearVal;
             if(smEl) smEl.value = currentMonthVal;
 
-            syncFeeBoxWithGrade();
+            loadFeeInputsFromStorage();
 
             let instData = await fetchSheetData("institutes");
             if(instData && instData.length > 0) {
@@ -742,7 +759,6 @@
             let startMEl = document.getElementById('start-month');
             let endYEl = document.getElementById('pay-filter-year');
             let endMEl = document.getElementById('pay-filter-month');
-            let feeEl = document.getElementById('class-fee-input');
             
             if(!instEl || !gradeEl || !startYEl || !startMEl || !endYEl || !endMEl) return;
             
@@ -754,8 +770,7 @@
             let endY = endYEl.value;
             let endM = endMEl.value;
             
-            let defaultClassFee = parseFloat(feeEl ? feeEl.value : getSavedOrDefaultFee(selectedGrade));
-            if (isNaN(defaultClassFee)) defaultClassFee = getSavedOrDefaultFee(selectedGrade);
+            let defaultClassFee = getActiveFeeForGrade(selectedGrade);
             let targetKey = `${endY}_${endM}`;
 
             let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
@@ -864,10 +879,8 @@
         window.togglePayment = async function(id) {
             let yearEl = document.getElementById('pay-filter-year');
             let monthEl = document.getElementById('pay-filter-month');
-            let feeEl = document.getElementById('class-fee-input');
             let grade = students[id] ? students[id].grade : document.getElementById('pay-filter-grade').value;
-            let currentFee = parseFloat(feeEl ? feeEl.value : getSavedOrDefaultFee(grade));
-            if (isNaN(currentFee)) currentFee = getSavedOrDefaultFee(grade);
+            let currentFee = getActiveFeeForGrade(grade);
             let targetKey = `${yearEl.value}_${monthEl.value}`;
 
             if(!students[id].payments) students[id].payments = {};
@@ -891,7 +904,7 @@
             let startM = document.getElementById('start-month').value;
             let endY = document.getElementById('pay-filter-year').value;
             let endM = document.getElementById('pay-filter-month').value;
-            let defaultFee = parseFloat(document.getElementById('class-fee-input').value) || getSavedOrDefaultFee(selectedGrade);
+            let defaultFee = getActiveFeeForGrade(selectedGrade);
 
             let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
