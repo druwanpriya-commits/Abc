@@ -366,11 +366,11 @@
             </div>
         </div>
 
-        <!-- SECTION 4: GRADE-WISE LESSON BANK -->
-        <div id="section-lessons" class="hidden bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-purple-600 space-y-4">
+        <!-- SECTION 4: GRADE-WISE LESSON BANK + EXPORT / IMPORT -->
+        <div id="section-lessons" class="hidden bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-purple-600 space-y-5">
             <div class="border-b border-purple-100 pb-3">
                 <h2 class="text-xl font-bold text-purple-950">📚 ශ්‍රේණි අනුව පාඩම් / Test අංක සකස් කිරීම (Lesson Bank)</h2>
-                <p class="text-xs text-slate-600 mt-0.5">පාඩමට හෝ විභාගයට කෙටි අංකයක් (උදා: T1, T2, T3) දී නම Save කරන්න. Sheet එකේ කෙටි අංකය පමණක් Save වන අතර Report වල සම්පූර්ණ නම පෙන්වයි.</p>
+                <p class="text-xs text-slate-600 mt-0.5">පාඩමට හෝ විභාගයට කෙටි අංකයක් (උදා: T1, T2, T3) දී නම Save කරන්න. වෙනත් Device එකකට (Phone / Laptop) ගෙන යන්න Export / Import භාවිත කරන්න.</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -403,6 +403,36 @@
             </div>
 
             <div id="lessonBankChips" class="flex flex-wrap gap-2 pt-2 border-t border-purple-100"></div>
+
+            <!-- EXPORT / IMPORT PANEL (NO APPS SCRIPT CHANGE NEEDED) -->
+            <div class="bg-purple-50/70 border border-purple-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-purple-950">🔄 Phone ↔ Laptop පාඩම් Export / Import (Backup & Sync)</h3>
+                        <p class="text-xs text-slate-600">එක් Device එකකින් Export කර, අනෙක් Device එකේ Paste කරලා <b>Import</b> කරන්න.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="exportLessonsToBox()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow cursor-pointer transition">
+                            📤 Export Text
+                        </button>
+                        <button type="button" onclick="copyExportedText()" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow cursor-pointer transition">
+                            📋 Copy Text
+                        </button>
+                        <button type="button" onclick="importLessonsFromBox()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow cursor-pointer transition">
+                            📥 Import Text
+                        </button>
+                        <button type="button" onclick="downloadLessonsFile()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-2 rounded-lg text-xs font-extrabold shadow cursor-pointer transition">
+                            💾 Download .json
+                        </button>
+                        <label class="bg-purple-700 hover:bg-purple-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold shadow cursor-pointer transition">
+                            📂 Upload .json
+                            <input type="file" id="lessonFileInput" accept=".json,application/json,text/plain" onchange="uploadLessonsFile(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <textarea id="lessonTransferBox" rows="3" placeholder="Export කළාම මෙහි Code එක එයි (නැත්නම් අනෙක් Device එකෙන් Copy කරගත් Code එක මෙහි Paste කර Import ඔබන්න)..." class="w-full border border-purple-300 bg-white p-2.5 rounded-xl text-xs font-mono text-slate-700 focus:outline-purple-600"></textarea>
+            </div>
         </div>
 
     </div>
@@ -496,6 +526,127 @@
 
         function saveGradeLessonsStorage() {
             localStorage.setItem(LESSON_STORAGE_KEY, JSON.stringify(gradeLessons));
+        }
+
+        function mergeLessonData(incomingObj) {
+            if (!incomingObj || typeof incomingObj !== "object") return 0;
+            let addedOrUpdatedCount = 0;
+
+            Object.keys(incomingObj).forEach(grade => {
+                const items = incomingObj[grade];
+                if (!Array.isArray(items)) return;
+                if (!Array.isArray(gradeLessons[grade])) gradeLessons[grade] = [];
+
+                items.forEach(item => {
+                    if (!item) return;
+                    const code = String(item.code ?? "").trim();
+                    const title = String(item.title ?? "").trim();
+                    if (!code || !title) return;
+
+                    const idx = gradeLessons[grade].findIndex(x => String(x.code).toLowerCase() === code.toLowerCase());
+                    if (idx >= 0) {
+                        gradeLessons[grade][idx] = { code, title };
+                    } else {
+                        gradeLessons[grade].push({ code, title });
+                    }
+                    addedOrUpdatedCount++;
+                });
+            });
+
+            return addedOrUpdatedCount;
+        }
+
+        function exportLessonsToBox() {
+            const box = document.getElementById('lessonTransferBox');
+            const payload = JSON.stringify(gradeLessons);
+            box.value = payload;
+            box.focus();
+            box.select();
+        }
+
+        async function copyExportedText() {
+            const box = document.getElementById('lessonTransferBox');
+            const textToCopy = box.value.trim() || JSON.stringify(gradeLessons);
+            box.value = textToCopy;
+
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(textToCopy);
+                    alert("පාඩම් බැංකු Code එක Copy කළා! දැන් අනෙක් Device එකේ Import Text Box එකේ Paste කරන්න.");
+                    return;
+                }
+            } catch (e) {}
+
+            box.focus();
+            box.select();
+            document.execCommand("copy");
+            alert("පාඩම් බැංකු Code එක Copy කළා! දැන් අනෙක් Device එකේ Paste කර Import ඔබන්න.");
+        }
+
+        function importLessonsFromBox() {
+            const rawText = document.getElementById('lessonTransferBox').value.trim();
+            if (!rawText) {
+                return alert("කරුණාකර මුලින්ම Import කරන්න ඕනේ Code එක Box එකේ Paste කරන්න!");
+            }
+
+            try {
+                const parsed = JSON.parse(rawText);
+                const count = mergeLessonData(parsed);
+                if (count === 0) {
+                    return alert("Import කිරීමට වලංගු පාඩම් දත්ත හමු නොවීය.");
+                }
+
+                saveGradeLessonsStorage();
+                renderLessonBankList();
+                refreshLessonDropdownForSelectedStudent();
+                if (document.getElementById('viewStuSelect').value) {
+                    loadStudentDashboard();
+                }
+                alert(`පාඩම් ${count} ක් සාර්ථකව Import වුණා!`);
+            } catch (err) {
+                alert("Code එකේ ආකෘතිය (JSON) වැරදියි. Export කළ Text එක සම්පූර්ණයෙන්ම Paste කර ඇත්දැයි බලන්න.");
+            }
+        }
+
+        function downloadLessonsFile() {
+            const dataStr = JSON.stringify(gradeLessons, null, 2);
+            const blob = new Blob([dataStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "lesson-bank-backup.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function uploadLessonsFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(String(e.target.result || "{}"));
+                    const count = mergeLessonData(parsed);
+                    if (count === 0) {
+                        return alert("තෝරාගත් ෆයිල් එකේ පාඩම් දත්ත නොමැත.");
+                    }
+                    saveGradeLessonsStorage();
+                    renderLessonBankList();
+                    refreshLessonDropdownForSelectedStudent();
+                    if (document.getElementById('viewStuSelect').value) {
+                        loadStudentDashboard();
+                    }
+                    alert(`ෆයිල් එකෙන් පාඩම් ${count} ක් සාර්ථකව Import වුණා!`);
+                } catch (err) {
+                    alert("ෆයිල් එක කියවීමේදී දෝෂයක් ඇති විය.");
+                } finally {
+                    event.target.value = "";
+                }
+            };
+            reader.readAsText(file);
         }
 
         function saveLessonToBank() {
