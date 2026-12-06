@@ -1426,10 +1426,13 @@
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
             if (dayRows.length === 0) {
+                let first = attendance[0] || {};
+                let pFirst = parseAnyDate(first.date);
+                let pStr = pFirst ? pFirst.toLocaleDateString() : 'null';
                 let emptyMsg = isSameDay(targetDate, new Date())
                     ? "අද දිනට පැමිණීම් සටහන් වී නැත."
                     : `${selectedDateStr} දිනට පැමිණීම් සටහන් වී නැත.`;
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">${emptyMsg}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">${emptyMsg}<br><small style="color:#64748b; font-size:10px;">Rows: ${attendance.length} | r0: d="${first.date}" parsed="${pStr}" inst="${first.inst}" g="${first.grade}"</small></td></tr>`;
                 return;
             }
 
