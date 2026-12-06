@@ -343,9 +343,6 @@
                 let p1 = parseInt(dmyMatch[1], 10);
                 let p2 = parseInt(dmyMatch[2], 10);
                 let y = parseInt(dmyMatch[3], 10);
-                if (p2 > 12 && p1 <= 12) {
-                    return new Date(y, p1 - 1, p2);
-                }
                 return new Date(y, p2 - 1, p1);
             }
 
