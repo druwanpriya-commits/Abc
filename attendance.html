@@ -3,1418 +3,1109 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cloud Student Progress Tracking System</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- HTML5 QR Code Library -->
+    <title>පන්ති පැමිණීම් සහ කළමනාකරණ පද්ධතිය - Google Sheets Connected</title>
     <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
-        body {
-            background: linear-gradient(135deg, #dbeafe 0%, #eef2ff 48%, #f3e8ff 100%);
-            min-height: 100vh;
+        :root { --bg-color: #0f172a; --card-bg: #1e293b; --primary: #0284c7; --accent: #10b981; --danger: #ef4444; --warning: #f59e0b; --text: #f8fafc; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg-color); color: var(--text); margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+        .container { width: 100%; max-width: 500px; background: var(--card-bg); padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); margin-bottom: 15px; box-sizing: border-box; }
+        
+        /* Navigation Tabs */
+        .nav-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 100%; max-width: 500px; margin-bottom: 12px; background: #1e293b; padding: 6px; border-radius: 12px; box-sizing: border-box; border: 1px solid #334155; }
+        .tab-btn { background: transparent; color: #94a3b8; border: none; padding: 10px 4px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 12px; transition: 0.2s; text-align: center; }
+        .tab-btn.active { background: var(--primary); color: white; box-shadow: 0 2px 6px rgba(2,132,199,0.4); }
+        .tab-pane { display: none; width: 100%; max-width: 500px; }
+        .tab-pane.active { display: block; }
+
+        .btn { background-color: var(--primary); color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 8px; font-weight: bold; }
+        .btn-success { background-color: var(--accent); }
+        .btn-danger { background-color: var(--danger); }
+        .btn-warning { background-color: var(--warning); color: #000; }
+        .btn-secondary { background-color: #64748b; color: white; }
+        .btn-whatsapp { background-color: #25d366; color: white; }
+        .btn-sms { background-color: #3b82f6; color: white; }
+        
+        input, select { width: 100%; padding: 10px; margin: 5px 0 10px 0; border-radius: 6px; border: 1px solid #475569; background: #334155; color: white; box-sizing: border-box; }
+        .table-responsive { width: 100%; margin-top: 10px; }
+        table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        th, td { border: 1px solid #475569; padding: 8px 4px; text-align: center; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        th { background: #334155; }
+        #qr-display-box { background: #ffffff; color: #000000; padding: 15px; border-radius: 8px; display: inline-block; margin-top: 10px; text-align: center; }
+        #qrcode img { display: block; margin: 0 auto; }
+        
+        .badge-free { background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+        .badge-arrears { background: #ef4444; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; display: inline-block; margin-top: 3px; }
+
+        #loading-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(15,23,42,0.9); display: flex; justify-content: center; 
+            align-items: center; z-index: 9999; color: white; font-size: 16px; 
+            font-weight: bold; text-align: center; padding: 20px; box-sizing: border-box;
         }
-        @media print {
-            html, body {
-                height: auto !important;
-                overflow: visible !important;
-                background: #ffffff !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }
-            body > :not(#printOnlyArea) {
-                display: none !important;
-            }
-            #printOnlyArea {
-                display: block !important;
-                position: static !important;
-                width: 100% !important;
-                max-width: 100% !important;
-                margin: 0 !important;
-                padding: 16px !important;
-                background: #ffffff !important;
-                box-shadow: none !important;
-            }
-            thead {
-                display: table-header-group;
-            }
-            tr {
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-        }
-        #printOnlyArea {
-            display: none;
-        }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        
+        .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; margin-bottom: 10px; }
+        .dash-card { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; text-align: center; }
+        .dash-card h4 { margin: 0 0 5px 0; font-size: 12px; color: #94a3b8; font-weight: normal; }
+        .dash-card .dash-num { font-size: 18px; font-weight: bold; color: #f8fafc; }
     </style>
 </head>
-<body class="text-slate-800 font-sans pb-12">
+<body>
+    <div id="loading-overlay">දත්ත සමග සම්බන්ධ වෙමින් පවතී... ස්වල්ප මොහොතක් රැඳී සිටින්න</div>
 
-    <!-- Dedicated Single-Copy Print Area -->
-    <div id="printOnlyArea"></div>
-
-    <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white">
-        <div class="w-12 h-12 border-4 border-sky-400 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p id="loadingText" class="font-semibold text-sm">Google Sheet සමඟ දත්ත සම්බන්ධ වෙමින් පවතී...</p>
+    <!-- Navigation Bar -->
+    <div class="nav-tabs">
+        <button class="tab-btn active" onclick="openTab('pane-att', this)">📷 පැමිණීම</button>
+        <button class="tab-btn" onclick="openTab('pane-pay', this)">💰 ගෙවීම්</button>
+        <button class="tab-btn" onclick="openTab('pane-std', this)">➕ ළමුන්</button>
+        <button class="tab-btn" onclick="openTab('pane-set', this)">⚙️ සැකසුම්</button>
     </div>
 
-    <!-- Clean Report Preview Modal -->
-    <div id="reportModal" class="hidden fixed inset-0 bg-slate-900/75 z-40 flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border-2 border-indigo-200">
-            <div class="bg-gradient-to-r from-slate-900 to-indigo-900 text-white px-6 py-4 flex justify-between items-center">
-                <span class="font-bold text-sm">📄 PDF වාර්තාව (Save as PDF / Print)</span>
-                <div class="flex gap-2">
-                    <button onclick="triggerSinglePrint()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow">
-                        🖨️ Print / Save as PDF
-                    </button>
-                    <button onclick="closeReportModal()" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow">
-                        ✕ වසන්න
-                    </button>
-                </div>
+    <!-- TAB 1: පැමිණීම & වාර්තා -->
+    <div id="pane-att" class="tab-pane active">
+        <div class="container">
+            <h2 style="margin-top:0;">📷 QR පැමිණීම</h2>
+            <div id="reader"></div>
+            <div id="status-box" style="margin-top:10px; text-align:center; display:none; padding:10px; border-radius:6px; background:#334155;"></div>
+        </div>
+
+        <div class="container" style="border: 1px solid var(--primary);">
+            <h3 style="margin-top:0;">✍️ අතින් පැමිණීම සටහන් කිරීම</h3>
+            <input type="text" id="manual-search-input" placeholder="ID අංකය හෝ නම ගහන්න..." onkeyup="searchStudentForManualAtt()">
+            <div id="manual-search-results" style="max-height: 150px; overflow-y: auto; margin-top: 5px;"></div>
+        </div>
+
+        <div class="container">
+            <h3 style="margin-top:0;">📋 පැමිණීම් ලැයිස්තුව</h3>
+            <div class="filter-grid">
+                <select id="filter-att-inst" onchange="renderTable()"></select>
+                <select id="filter-att-grade" onchange="renderTable()">
+                    <option value="සියල්ල">සියලුම පන්ති</option><option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option>
+                    <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
+                </select>
             </div>
-            <div id="printModalContent" class="p-8 overflow-y-auto bg-white text-slate-900 space-y-6"></div>
+            <button class="btn btn-success" style="margin-bottom:10px;" onclick="exportToExcel()">📥 පැමිණීම් වාර්තාව (.CSV)</button>
+            <div class="table-responsive">
+                <table>
+                    <thead><tr><th style="width:40%">නම</th><th style="width:22%">වේලාව</th><th style="width:38%">පණිවිඩය</th></tr></thead>
+                    <tbody id="attendance-table"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="container">
+            <h3 style="margin-top:0;">📊 පැමිණීමේ වාර්තා</h3>
+            <div class="filter-grid">
+                <button class="btn" onclick="showDailyReport()">🗓️ අද දින වාර්තාව</button>
+                <button class="btn btn-secondary" onclick="showMonthlyReport()">📅 මේ මාසයේ වාර්තාව</button>
+            </div>
+            <div id="report-view-box" style="margin-top:10px; padding:10px; background:#334155; border-radius:6px; display:none;"></div>
         </div>
     </div>
 
-    <!-- Header -->
-    <header class="bg-gradient-to-r from-blue-800 via-indigo-700 to-purple-800 text-white py-5 shadow-lg mb-6 border-b-4 border-amber-400">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap justify-between items-center gap-4">
-            <div>
-                <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight">ආයතන ශිෂ්‍ය ප්‍රගති පාලන පද්ධතිය</h1>
-                <p class="text-sky-200 text-xs sm:text-sm font-medium">Cloud Connected Student Progress & Analytics</p>
-            </div>
-            <button onclick="fetchDataFromSheet()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-md flex items-center gap-2 transition cursor-pointer">
-                🔄 Refresh Data
-            </button>
-        </div>
-    </header>
-
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-
-        <!-- COLORFUL TOP SECTION NAVIGATION TABS -->
-        <div class="bg-white/90 backdrop-blur p-3 rounded-2xl shadow-lg border border-indigo-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <button id="nav-dashboard" onclick="switchSection('dashboard')" class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 text-white shadow-md ring-2 ring-blue-300 transition flex items-center justify-center gap-1.5 cursor-pointer">
-                📈 ප්‍රගති වාර්තාව
-            </button>
-            <button id="nav-entry" onclick="switchSection('entry')" class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
-                ✍️ ලකුණු & ළමයි
-            </button>
-            <button id="nav-tiers" onclick="switchSection('tiers')" class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-100 text-amber-950 border border-amber-300 hover:bg-amber-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
-                📊 ලකුණු මට්ටම්
-            </button>
-            <button id="nav-lessons" onclick="switchSection('lessons')" class="py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-purple-100 text-purple-950 border border-purple-300 hover:bg-purple-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
-                📚 පාඩම් බැංකුව
-            </button>
-        </div>
-
-        <!-- SECTION 1: INDIVIDUAL STUDENT DASHBOARD & PDF -->
-        <div id="section-dashboard" class="space-y-6">
-            <div class="bg-white/95 p-5 rounded-2xl shadow-lg border-t-4 border-blue-600 space-y-3">
-                <span class="font-bold text-blue-950 text-sm block">තනි ශිෂ්‍යයෙකුගේ ප්‍රගති වාර්තාව බැලීමට තෝරන්න:</span>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <select id="filterViewInst" onchange="updateViewGradeDropdown(); filterStudentsForView();" class="border border-blue-200 p-2.5 rounded-lg text-sm bg-blue-50/70 focus:outline-blue-600 font-medium">
-                        <option value="">-- සියලු ආයතන --</option>
-                    </select>
-                    <select id="filterViewGrade" onchange="filterStudentsForView()" class="border border-blue-200 p-2.5 rounded-lg text-sm bg-blue-50/70 focus:outline-blue-600 font-medium">
-                        <option value="">-- සියලු ශ්‍රේණි --</option>
-                    </select>
-                    <select id="viewStuSelect" onchange="loadStudentDashboard()" class="border border-blue-200 p-2.5 rounded-lg text-sm bg-sky-50/50 focus:outline-blue-600 font-medium">
-                        <option value="">-- ශිෂ්‍යයෙකු තෝරන්න --</option>
-                    </select>
-                </div>
-            </div>
-
-            <div id="alertBox" class="hidden bg-rose-50 border-l-4 border-rose-600 text-rose-800 p-4 rounded-xl shadow">
-                <p class="font-bold">⚠️ විශේෂ අවධානය යොමු කළ යුතුයි!</p>
-                <p class="text-sm">මෙම ශිෂ්‍යයා අවසන් පරීක්ෂණ කිහිපයේදීම ලකුණු 40 ට වඩා අඩුවෙන් (Fail) ලබාගෙන ඇත.</p>
-            </div>
-
-            <div id="reportArea" class="bg-white/95 p-6 sm:p-8 rounded-2xl shadow-xl border border-blue-100 space-y-6">
-                <div class="flex flex-wrap justify-between items-start gap-3 border-b border-slate-200 pb-4">
-                    <div>
-                        <h2 id="dispStuName" class="text-2xl font-extrabold text-slate-900">තොරතුරු තෝරා නැත</h2>
-                        <p id="dispStuDetails" class="text-sm text-slate-600 mt-1">Institute: - | Class: - | ID: -</p>
-                    </div>
-                    <div id="gradeBadge" class="px-4 py-1.5 bg-blue-100 border border-blue-300 text-blue-900 rounded-full font-bold text-sm shadow-sm">
-                        Grade: N/A
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-200/80">
-                        <h3 class="text-xs font-bold text-blue-900 mb-3 uppercase tracking-wider">ලකුණු ඉදිරියට යාම (Trend)</h3>
-                        <div class="relative w-full h-56 lg:h-72">
-                            <canvas id="lineChart"></canvas>
-                        </div>
-                    </div>
-                    <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-200/80">
-                        <h3 class="text-xs font-bold text-indigo-900 mb-3 uppercase tracking-wider">Student Score vs Class Average</h3>
-                        <div class="relative w-full h-56 lg:h-72">
-                            <canvas id="barChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
+    <!-- TAB 2: මුදල් ගෙවීම් -->
+    <div id="pane-pay" class="tab-pane">
+        <div class="container">
+            <h3 style="margin-top:0;">💰 මුදල් ගෙවීම් සහ අරියස් පරීක්ෂාව</h3>
+            
+            <div class="filter-grid">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-800 mb-3">පරීක්ෂණ ලකුණු සටහන</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden">
-                            <thead>
-                                <tr class="bg-blue-600 text-white">
-                                    <th class="p-3 border border-blue-500">පාඩම / විභාගය</th>
-                                    <th class="p-3 border border-blue-500">ලකුණ</th>
-                                    <th class="p-3 border border-blue-500">Grade</th>
-                                    <th class="p-3 border border-blue-500">පන්තියේ සාමාන්‍යය</th>
-                                </tr>
-                            </thead>
-                            <tbody id="marksTableBody" class="bg-white">
-                                <tr><td colspan="4" class="p-6 text-center text-slate-400">තවම දත්ත ඇතුළත් කර නැත.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div class="text-right">
-                <button onclick="downloadPDF()" class="bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg transition cursor-pointer">
-                    📄 Progress Report Card (PDF / Print)
-                </button>
-            </div>
-        </div>
-
-        <!-- SECTION 2: ADD STUDENT, ADD MARKS & QR/ID SEARCH -->
-        <div id="section-entry" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <!-- Add Student -->
-            <div class="bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-emerald-600">
-                <h2 class="text-lg font-bold mb-4 border-b border-emerald-100 pb-2 text-emerald-900">1. නව ළමයෙකු ඇතුළත් කිරීම</h2>
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ආයතනය (Institute Name)</label>
-                        <input type="text" id="stuInstitute" placeholder="උදා: විමංසා" class="w-full border border-emerald-200 bg-emerald-50/30 p-2.5 rounded-lg text-sm focus:outline-emerald-600">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ශ්‍රේණිය (Grade / Class)</label>
-                        <select id="stuGrade" class="w-full border border-emerald-200 bg-emerald-50/30 p-2.5 rounded-lg text-sm focus:outline-emerald-600">
-                            <option value="Grade 6">Grade 6</option>
-                            <option value="Grade 7">Grade 7</option>
-                            <option value="Grade 8">Grade 8</option>
-                            <option value="Grade 9">Grade 9</option>
-                            <option value="Grade 10">Grade 10</option>
-                            <option value="Grade 11">Grade 11</option>
-                            <option value="Grade 12">Grade 12</option>
-                            <option value="Grade 13">Grade 13</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ශිෂ්‍ය ID</label>
-                        <input type="text" id="stuId" placeholder="උදා: STU001" class="w-full border border-emerald-200 bg-emerald-50/30 p-2.5 rounded-lg text-sm focus:outline-emerald-600">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">සම්පූර්ණ නම</label>
-                        <input type="text" id="stuName" placeholder="නම ඇතුළත් කරන්න" class="w-full border border-emerald-200 bg-emerald-50/30 p-2.5 rounded-lg text-sm focus:outline-emerald-600">
-                    </div>
-                    <button onclick="addStudent()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg text-sm font-bold shadow cursor-pointer transition">Google Sheet එකට සුරකින්න</button>
-                </div>
-            </div>
-
-            <!-- Add Exam Marks -->
-            <div class="bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-teal-600">
-                <h2 class="text-lg font-bold mb-4 border-b border-teal-100 pb-2 text-teal-900">2. ලකුණු / Absent ඇතුළත් කිරීම</h2>
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ආයතනය තෝරන්න</label>
-                        <select id="marksInstSelect" onchange="updateMarksGradeDropdown(); filterStudentsForMarks();" class="w-full border border-teal-200 p-2.5 rounded-lg text-sm focus:outline-teal-600 bg-teal-50/60">
-                            <option value="">-- ආයතනය තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ශ්‍රේණිය තෝරන්න</label>
-                        <select id="marksGradeSelect" onchange="filterStudentsForMarks(); refreshLessonDropdownForSelectedStudent();" class="w-full border border-teal-200 p-2.5 rounded-lg text-sm focus:outline-teal-600 bg-teal-50/60">
-                            <option value="">-- ශ්‍රේණිය තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ශිෂ්‍යයා තෝරන්න</label>
-                        <select id="marksStuSelect" onchange="onStudentSelectedForMarks()" class="w-full border border-teal-200 bg-teal-50/30 p-2.5 rounded-lg text-sm focus:outline-teal-600">
-                            <option value="">-- ළමයා තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-semibold text-slate-700">ශ්‍රේණියේ පාඩම / Test අංකය</label>
-                            <button type="button" onclick="clearExamInput()" class="text-[11px] bg-rose-100 text-rose-700 hover:bg-rose-200 px-2 py-0.5 rounded font-bold cursor-pointer">Clear</button>
-                        </div>
-                        <select id="savedExamDropdown" onchange="applySavedExamCode()" class="w-full border border-amber-300 p-2.5 rounded-lg text-sm focus:outline-teal-600 bg-amber-50/70">
-                            <option value="">-- Test / පාඩමක් තෝරන්න --</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">Test / පාඩම් Code එක</label>
-                        <input type="text" id="examName" placeholder="උදා: T1 හෝ T2" class="w-full border border-teal-200 p-2.5 rounded-lg text-sm focus:outline-teal-600 font-semibold">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-slate-700">ලකුණ (0-100)</label>
-                        <input type="number" id="examScore" placeholder="85" min="0" max="100" class="w-full border border-teal-200 p-2.5 rounded-lg text-sm focus:outline-teal-600">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                        <button onclick="addMarks(false)" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded-lg text-xs font-bold shadow cursor-pointer transition">
-                            ✓ ලකුණ Save කරන්න
-                        </button>
-                        <button type="button" onclick="addMarks(true)" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 py-2.5 px-3 rounded-lg text-xs font-extrabold shadow cursor-pointer transition">
-                            🚫 Absent ලෙස Save
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Live Camera QR Scanner & Quick Search -->
-            <div class="bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-cyan-600">
-                <h2 class="text-lg font-bold mb-2 border-b border-cyan-100 pb-2 text-cyan-900">3. Quick QR / ID Search</h2>
-                <p class="text-xs text-slate-600 mb-3">Camera එකෙන් QR Scan කර හෝ ID එක Type කර Profile එක ඉක්මනින් Open කරගන්න.</p>
-                
-                <button onclick="startQRScanner()" class="w-full bg-cyan-700 hover:bg-cyan-800 text-white py-2.5 rounded-lg text-sm font-bold mb-3 flex justify-center items-center gap-2 shadow cursor-pointer transition">
-                    📷 Scan QR via Camera
-                </button>
-                
-                <div id="qrScannerContainer" class="hidden mb-3 border-2 border-dashed border-cyan-400 p-2 rounded-xl bg-cyan-50/50 text-center">
-                    <div id="reader" class="w-full"></div>
-                    <button onclick="stopQRScanner()" class="mt-2 bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold cursor-pointer">Camera Close කරන්න</button>
-                </div>
-
-                <div class="flex gap-2 border-t border-cyan-100 pt-3">
-                    <input type="text" id="qrInput" placeholder="Enter Student ID" class="w-full border border-cyan-200 bg-cyan-50/30 p-2.5 rounded-lg text-sm">
-                    <button onclick="searchByQR()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow cursor-pointer transition">Open</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- SECTION 3: PERFORMANCE TIERS -->
-        <div id="section-tiers" class="hidden bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-amber-500 space-y-5">
-            <div class="flex flex-wrap justify-between items-center gap-3 border-b border-amber-100 pb-3">
-                <div>
-                    <h2 class="text-xl font-bold text-amber-950">📊 ශිෂ්‍ය ලකුණු මට්ටම් වර්ගීකරණය (හොඳම / මධ්‍යම / දුර්වල)</h2>
-                    <p class="text-xs text-slate-600 mt-0.5">වර්ණ බොත්තම් Touch/Click කර අදාළ කාණ්ඩයේ ළමයින් වෙන වෙනම බලන්න, සඟවන්න හෝ PDF ලබාගන්න.</p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button id="toggleTierListBtn" onclick="toggleTierListVisibility()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow transition cursor-pointer">
-                        🙈 ලැයිස්තුව සඟවන්න
-                    </button>
-                    <button onclick="downloadTierPDF()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 px-5 py-2.5 rounded-xl text-sm font-extrabold shadow transition cursor-pointer">
-                        📥 ලකුණු මට්ටම් PDF / Print
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">ආයතනය</label>
-                    <select id="tierInstSelect" onchange="updateTierGrades(); renderTierSection();" class="w-full border border-amber-200 p-2.5 rounded-lg text-sm bg-amber-50/60">
-                        <option value="">-- සියලු ආයතන --</option>
-                    </select>
+                    <label>ආයතනය:</label>
+                    <select id="pay-filter-inst" onchange="renderPaymentList()"></select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">ශ්‍රේණිය</label>
-                    <select id="tierGradeSelect" onchange="renderTierSection();" class="w-full border border-amber-200 p-2.5 rounded-lg text-sm bg-amber-50/60">
-                        <option value="">-- සියලු ශ්‍රේණි --</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">ගණනය කරන ආකාරය</label>
-                    <select id="tierMetricSelect" onchange="renderTierSection();" class="w-full border border-amber-200 p-2.5 rounded-lg text-sm bg-amber-50/60">
-                        <option value="avg">සාමාන්‍ය ලකුණ (Average Score)</option>
-                        <option value="latest">අවසන් පරීක්ෂණ ලකුණ (Latest Score)</option>
+                    <label>ශ්‍රේණිය:</label>
+                    <select id="pay-filter-grade" onchange="onGradeSelectChange()">
+                        <option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option>
+                        <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                     </select>
                 </div>
             </div>
 
-            <div class="flex flex-wrap gap-3">
-                <button id="btn-high" onclick="setActiveTier('high')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-600 text-white shadow transition flex items-center justify-center gap-2 cursor-pointer">
-                    🟢 හොඳම (75+) <span id="count-high" class="bg-white/25 px-2 py-0.5 rounded-full text-xs">0</span>
-                </button>
-                <button id="btn-mid" onclick="setActiveTier('mid')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-100 text-amber-950 hover:bg-amber-200 shadow transition flex items-center justify-center gap-2 cursor-pointer">
-                    🟡 මධ්‍යම (40–74) <span id="count-mid" class="bg-amber-300/80 px-2 py-0.5 rounded-full text-xs">0</span>
-                </button>
-                <button id="btn-low" onclick="setActiveTier('low')" class="flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-100 text-rose-950 hover:bg-rose-200 shadow transition flex items-center justify-center gap-2 cursor-pointer">
-                    🔴 දුර්වල (&lt;40) <span id="count-low" class="bg-rose-300/80 px-2 py-0.5 rounded-full text-xs">0</span>
-                </button>
-                <button id="btn-all" onclick="setActiveTier('all')" class="py-3 px-4 rounded-xl font-bold text-sm border-2 border-indigo-400 bg-indigo-100 text-indigo-950 hover:bg-indigo-200 transition cursor-pointer">
-                    සියල්ල
-                </button>
+            <!-- ආරම්භක කාල පරාසය (Start Period) -->
+            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #334155;">
+                <label style="color: var(--accent); font-weight: bold; font-size: 13px;">🟢 ආරම්භක මාසය (From):</label>
+                <div class="filter-grid" style="margin-top: 5px;">
+                    <select id="start-year" onchange="renderPaymentList()">
+                        <option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option>
+                        <option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+                    </select>
+                    <select id="start-month" onchange="renderPaymentList()">
+                        <option value="ජනවාරි" selected>ජනවාරි</option><option value="පෙබරවාරි">පෙබරවාරි</option><option value="මාර්තු">මාර්තු</option><option value="අප්‍රේල්">අප්‍රේල්</option><option value="මැයි">මැයි</option><option value="ජූනි">ජූනි</option><option value="ජූලි">ජූලි</option><option value="අගෝස්තු">අගෝස්තු</option><option value="සැප්තැම්බර්">සැප්තැම්බර්</option><option value="ඔක්තෝබර්">ඔක්තෝබර්</option><option value="නොවැම්බර්">නොවැම්බර්</option><option value="දෙසැම්බර්">දෙසැම්බර්</option>
+                    </select>
+                </div>
             </div>
 
-            <div id="tierInteractiveList" class="bg-amber-50/40 rounded-xl border border-amber-200/80 p-4">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm border-collapse">
-                        <thead>
-                            <tr class="border-b border-amber-200 text-amber-950 text-xs uppercase bg-amber-100/70">
-                                <th class="py-2.5 px-3">#</th>
-                                <th class="py-2.5 px-3">ID</th>
-                                <th class="py-2.5 px-3">නම</th>
-                                <th class="py-2.5 px-3">ආයතනය & ශ්‍රේණිය</th>
-                                <th class="py-2.5 px-3">ලකුණ</th>
-                                <th class="py-2.5 px-3">මට්ටම</th>
-                                <th class="py-2.5 px-3">Profile</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tierTableBody" class="bg-white">
-                            <tr><td colspan="7" class="py-6 text-center text-slate-400">දත්ත පූරණය වෙමින්...</td></tr>
-                        </tbody>
+            <!-- අවසන් කාල පරාසය (End Period / Target Month) -->
+            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #334155;">
+                <label style="color: var(--warning); font-weight: bold; font-size: 13px;">🎯 අවසන් මාසය / පරීක්ෂා කරන මාසය (To):</label>
+                <div class="filter-grid" style="margin-top: 5px;">
+                    <select id="pay-filter-year" onchange="renderPaymentList()">
+                        <option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option>
+                        <option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+                    </select>
+                    <select id="pay-filter-month" onchange="renderPaymentList()">
+                        <option value="ජනවාරි">ජනවාරි</option><option value="පෙබරවාරි">පෙබරවාරි</option><option value="මාර්තු">මාර්තු</option><option value="අප්‍රේල්">අප්‍රේල්</option><option value="මැයි">මැයි</option><option value="ජූනි">ජූනි</option><option value="ජූලි" selected>ජූලි</option><option value="අගෝස්තු">අගෝස්තු</option><option value="සැප්තැම්බර්">සැප්තැම්බර්</option><option value="ඔක්තෝබර්">ඔක්තෝබර්</option><option value="නොවැම්බර්">නොවැම්බර්</option><option value="දෙසැම්බර්">දෙසැම්බර්</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="background: #1e293b; border: 1px solid var(--primary); padding: 12px; border-radius: 8px; margin-top: 10px;">
+                <div style="font-size: 14px; font-weight: bold; color: var(--primary); margin-bottom: 8px;">📊 තෝරාගත් කාල සීමාවේ ආදායම් සාරාංශය</div>
+                <div class="dash-grid">
+                    <div class="dash-card"><h4>මුළු ළමුන්</h4><div id="dash-total-students" class="dash-num">0</div></div>
+                    <div class="dash-card"><h4>ගෙවූ / Free</h4><div id="dash-paid-count" class="dash-num" style="color: var(--accent);">0</div></div>
+                    <div class="dash-card"><h4>නොගෙවූ</h4><div id="dash-unpaid-count" class="dash-num" style="color: var(--danger);">0</div></div>
+                    <div class="dash-card"><h4>මුළු ආදායම</h4><div id="dash-total-revenue" class="dash-num" style="color: var(--warning);">Rs. 0</div></div>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
+                    <label id="fee-group-label" style="font-size: 12px; white-space: nowrap; margin:0;">පන්ති ගාස්තුව (රු.):</label>
+                    <input type="number" id="class-fee-input" value="1100" placeholder="1100" oninput="onFeeBoxInput()" style="padding: 6px; margin: 0; font-size: 13px;">
+                </div>
+                <div id="fee-save-hint" style="font-size: 11px; color: #94a3b8; margin-top: 4px; text-align: right;"></div>
+            </div>
+
+            <button class="btn btn-secondary" style="margin-top:10px;" onclick="togglePaymentList()">📋 ගෙවීම් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
+            <button class="btn btn-success" style="margin-top:6px;" onclick="exportPaymentsToExcel()">📥 මුදල් වාර්තාව (.CSV)</button>
+
+            <div id="payment-table-wrapper" style="display: block; margin-top: 10px;">
+                <input type="text" id="pay-search-input" placeholder="🔍 ළමයාගේ නම හෝ ID එක..." onkeyup="renderPaymentList()">
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th style="width:42%">නම / විස්තරය</th><th style="width:28%">තත්ත්වය</th><th style="width:30%">ගෙවීම් / SMS</th></tr></thead>
+                        <tbody id="payment-list-table"></tbody>
                     </table>
                 </div>
             </div>
         </div>
+    </div>
 
-        <!-- SECTION 4: GRADE-WISE LESSON BANK -->
-        <div id="section-lessons" class="hidden bg-white/95 p-6 rounded-2xl shadow-lg border-t-4 border-purple-600 space-y-4">
-            <div class="border-b border-purple-100 pb-3">
-                <h2 class="text-xl font-bold text-purple-950">📚 ශ්‍රේණි අනුව පාඩම් / Test අංක සකස් කිරීම (Lesson Bank)</h2>
-                <p class="text-xs text-slate-600 mt-0.5">පාඩමට හෝ විභාගයට කෙටි අංකයක් (උදා: T1, T2, T3) දී නම Save කරන්න. Sheet එකේ කෙටි අංකය පමණක් Save වන අතර Report වල සම්පූර්ණ නම පෙන්වයි.</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+    <!-- TAB 3: ළමුන් ලියාපදිංචිය & කළමනාකරණය -->
+    <div id="pane-std" class="tab-pane">
+        <div class="container">
+            <h3 id="std-form-title" style="margin-top:0;">➕ ළමයා එකතු කිරීම</h3>
+            <div class="filter-grid">
                 <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">ශ්‍රේණිය</label>
-                    <select id="bankGradeSelect" onchange="renderLessonBankList(); refreshLessonDropdownForSelectedStudent();" class="w-full border border-purple-200 p-2.5 rounded-lg text-sm bg-purple-50/60">
-                        <option value="Grade 6">Grade 6</option>
-                        <option value="Grade 7">Grade 7</option>
-                        <option value="Grade 8">Grade 8</option>
-                        <option value="Grade 9">Grade 9</option>
-                        <option value="Grade 10">Grade 10</option>
-                        <option value="Grade 11">Grade 11</option>
-                        <option value="Grade 12">Grade 12</option>
-                        <option value="Grade 13">Grade 13</option>
+                    <label>ආයතනය:</label>
+                    <select id="std-inst"></select>
+                </div>
+                <div>
+                    <label>පන්තිය:</label>
+                    <select id="std-grade">
+                        <option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option>
+                        <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">Test / පාඩම් අංකය (Code)</label>
-                    <input type="text" id="bankCodeInput" placeholder="උදා: T1" class="w-full border border-purple-200 bg-purple-50/30 p-2.5 rounded-lg text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold mb-1 text-slate-700">පාඩමේ / විභාගයේ නම</label>
-                    <input type="text" id="bankTitleInput" placeholder="උදා: ස්ථානීය අගය හෝ 1 වාර විභාගය" class="w-full border border-purple-200 bg-purple-50/30 p-2.5 rounded-lg text-sm">
-                </div>
-                <div class="flex items-end">
-                    <button onclick="saveLessonToBank()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2.5 px-4 rounded-lg text-sm font-bold shadow cursor-pointer transition">
-                        + පාඩම Save කරන්න
-                    </button>
-                </div>
             </div>
+            <input type="text" id="std-id" placeholder="ID අංකය">
+            <input type="text" id="std-name" placeholder="නම">
+            <input type="tel" id="std-phone" placeholder="දුරකථන අංකය (07xxxxxxxx)">
+            
+            <label>කාඩ්පත් වර්ගය:</label>
+            <select id="std-card-type">
+                <option value="Normal">සාමාන්‍ය (Normal)</option>
+                <option value="Free">නොමිලේ (Free Card)</option>
+            </select>
 
-            <div id="lessonBankChips" class="flex flex-wrap gap-2 pt-2 border-t border-purple-100"></div>
+            <button id="std-submit-btn" class="btn" onclick="registerAndGenerateQR()">QR සාදන්න (ලියාපදිංචි කරන්න)</button>
+            <button id="std-update-btn" class="btn btn-warning" style="display:none;" onclick="updateExistingStudent()">💾 තොරතුරු අප්ඩේට් කරන්න</button>
+            <button class="btn btn-secondary" onclick="resetStudentForm()">🔄 අලුත් ළමයෙක්</button>
+            
+            <div id="qrcode-container" style="text-align:center; display:none; margin-top:10px;">
+                <div id="qr-display-box">
+                    <div id="qrcode"></div>
+                    <div id="qr-student-name" style="margin-top: 10px; font-weight: bold; font-size: 16px; color: #000000;"></div>
+                    <div id="qr-student-id" style="margin-top: 2px; font-size: 14px; color: #555555;"></div>
+                </div>
+                <br>
+                <canvas id="download-canvas" style="display:none;"></canvas>
+                <button id="download-qr-btn" class="btn btn-success" onclick="downloadQR()">📥 Download QR</button>
+            </div>
         </div>
 
+        <div class="container">
+            <h3 style="margin-top:0;">👨‍🎓 ළමුන් කළමනාකරණය</h3>
+            <div class="filter-grid">
+                <select id="filter-manage-inst" onchange="renderStudentList()"></select>
+                <select id="filter-manage-grade" onchange="renderStudentList()">
+                    <option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option>
+                    <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
+                </select>
+            </div>
+            <button class="btn btn-secondary" onclick="toggleStudentList()">📋 ළමුන් ලැයිස්තුව පෙන්වන්න / වසන්න</button>
+            
+            <div id="student-table-wrapper" style="display: none;">
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th style="width:20%">ID</th><th style="width:40%">නම</th><th style="width:40%">ක්‍රියාමාර්ග</th></tr></thead>
+                        <tbody id="student-list-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: සැකසුම් -->
+    <div id="pane-set" class="tab-pane">
+        <div class="container">
+            <h3 style="margin-top:0;">🏢 ආයතන කළමනාකරණය</h3>
+            <input type="text" id="new-inst-name" placeholder="අලුත් ආයතනයේ නම">
+            <button class="btn btn-success" onclick="addInstitute()">➕ ආයතනය එකතු කරන්න</button>
+            <div style="margin-top: 15px;">
+                <select id="delete-inst-select"></select>
+                <button class="btn btn-danger" onclick="deleteInstitute()">🗑️ තෝරාගත් ආයතනය මකන්න</button>
+            </div>
+        </div>
+
+        <div class="container">
+            <h3 style="margin-top:0;">🎓 පන්ති උසස් කිරීම (Promotion)</h3>
+            <label>සිට:</label>
+            <select id="promote-from"><option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option><option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option></select>
+            <label>දක්වා:</label>
+            <select id="promote-to"><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option><option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option></select>
+            <button class="btn btn-warning" onclick="promoteStudents()">🚀 උසස් කරන්න</button>
+        </div>
     </div>
 
     <script>
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzcpg2fneD4ws1IMO6swDHNhHca5a5FVpfuHSEhn5A2esoEOzFef3E7hdKnueaTzRYG/exec";
-        const LESSON_STORAGE_KEY = "student_progress_grade_lessons_v1";
+        const API_URL = "https://script.google.com/macros/s/AKfycbxGJHehaLD5Y4xkwMvkkSDw_1Oh8SbJpBLv7CtYenGcqpP55n3yTIP2Z-PQ9Ci9W1FfDw/exec";
 
-        let students = [];
-        let marksData = [];
-        let gradeLessons = loadGradeLessons();
-        let activeTier = "high";
-        let isTierListHidden = false;
+        let institutes = ["විමංසා", "නැණස"];
+        let students = {};
+        let attendance = [];
+        let showPaymentListFlag = true;
+        let showStudentListFlag = false;
 
-        let lineChartInstance = null;
-        let barChartInstance = null;
-        let html5QrCode = null;
+        const monthNamesSinhala = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
+        let currentYearVal = new Date().getFullYear().toString();
+        let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
 
-        window.onload = function() {
-            renderLessonBankList();
-            fetchDataFromSheet();
-        };
-
-        function isAbsentRecord(m) {
-            if (!m) return false;
-            if (m.isAbsent === true || m.absent === true) return true;
-            const rawStr = String(m.score ?? m.grade ?? m.status ?? "").trim().toLowerCase();
-            return rawStr === "absent" || rawStr === "ab";
+        // ශ්‍රේණි කාණ්ඩ (6-9 සහ 10-11) සඳහා ගාස්තු localStorage මගින් සේව් කර පවත්වා ගැනීම
+        function getFeeGroupKey(grade) {
+            if (grade === "10 වසර" || grade === "11 වසර") {
+                return "fee_group_10_11";
+            }
+            return "fee_group_6_9";
         }
 
-        function getValidNumericScore(m) {
-            if (!m || isAbsentRecord(m)) return null;
-            const num = Number(m.score);
-            if (isNaN(num) || !isFinite(num)) return null;
-            if (num < 0 || num > 100) return null;
-            return num;
+        function getFeeGroupLabelText(grade) {
+            if (grade === "10 වසර" || grade === "11 වසර") {
+                return "10–11 ගාස්තුව (රු.):";
+            }
+            return "6–9 ගාස්තුව (රු.):";
         }
 
-        function switchSection(sectionName) {
-            const tabStyles = {
-                dashboard: {
-                    active: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 text-white shadow-md ring-2 ring-blue-300 transition flex items-center justify-center gap-1.5 cursor-pointer",
-                    inactive: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-blue-100 text-blue-900 border border-blue-300 hover:bg-blue-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                },
-                entry: {
-                    active: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-emerald-600 text-white shadow-md ring-2 ring-emerald-300 transition flex items-center justify-center gap-1.5 cursor-pointer",
-                    inactive: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                },
-                tiers: {
-                    active: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-300 transition flex items-center justify-center gap-1.5 cursor-pointer",
-                    inactive: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-amber-100 text-amber-950 border border-amber-300 hover:bg-amber-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                },
-                lessons: {
-                    active: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-purple-600 text-white shadow-md ring-2 ring-purple-300 transition flex items-center justify-center gap-1.5 cursor-pointer",
-                    inactive: "py-3 px-3 rounded-xl font-bold text-xs sm:text-sm bg-purple-100 text-purple-950 border border-purple-300 hover:bg-purple-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
+        function getSavedOrDefaultFee(grade) {
+            let groupKey = getFeeGroupKey(grade);
+            let defaultVal = (groupKey === "fee_group_10_11") ? 1200 : 1100;
+            let saved = localStorage.getItem(groupKey);
+            if (saved !== null && !isNaN(parseFloat(saved)) && parseFloat(saved) > 0) {
+                return parseFloat(saved);
+            }
+            return defaultVal;
+        }
+
+        function syncFeeBoxWithGrade() {
+            let gradeEl = document.getElementById('pay-filter-grade');
+            let feeInput = document.getElementById('class-fee-input');
+            let labelEl = document.getElementById('fee-group-label');
+            let hintEl = document.getElementById('fee-save-hint');
+            if (!gradeEl || !feeInput) return;
+
+            let grade = gradeEl.value;
+            let feeVal = getSavedOrDefaultFee(grade);
+            feeInput.value = feeVal;
+
+            if (labelEl) {
+                labelEl.innerText = getFeeGroupLabelText(grade);
+            }
+            if (hintEl) {
+                let groupName = (getFeeGroupKey(grade) === "fee_group_10_11") ? "10–11 වසර" : "6–9 වසර";
+                hintEl.innerText = `💾 ${groupName} ගාස්තුව සේව් වී ඇත: Rs. ${feeVal}`;
+            }
+        }
+
+        window.onFeeBoxInput = function() {
+            let gradeEl = document.getElementById('pay-filter-grade');
+            let feeInput = document.getElementById('class-fee-input');
+            let hintEl = document.getElementById('fee-save-hint');
+            if (!gradeEl || !feeInput) return;
+
+            let val = parseFloat(feeInput.value);
+            if (!isNaN(val) && val >= 0) {
+                let groupKey = getFeeGroupKey(gradeEl.value);
+                localStorage.setItem(groupKey, val);
+                if (hintEl) {
+                    let groupName = (groupKey === "fee_group_10_11") ? "10–11 වසර" : "6–9 වසර";
+                    hintEl.innerText = `✅ ${groupName} සඳහා Rs. ${val} ස්ථිරව සේව් කරන ලදී`;
                 }
-            };
-
-            const sections = ["dashboard", "entry", "tiers", "lessons"];
-            sections.forEach(sec => {
-                const el = document.getElementById("section-" + sec);
-                const btn = document.getElementById("nav-" + sec);
-                if (sec === sectionName) {
-                    el.classList.remove("hidden");
-                    btn.className = tabStyles[sec].active;
-                } else {
-                    el.classList.add("hidden");
-                    btn.className = tabStyles[sec].inactive;
-                }
-            });
-
-            if (sectionName === "dashboard" && document.getElementById('viewStuSelect').value) {
-                setTimeout(() => loadStudentDashboard(), 50);
             }
-            if (sectionName === "tiers") {
-                renderTierSection();
-            }
-            if (sectionName === "lessons") {
-                renderLessonBankList();
-            }
+            renderPaymentList();
         }
 
-        function loadGradeLessons() {
+        window.onGradeSelectChange = function() {
+            syncFeeBoxWithGrade();
+            renderPaymentList();
+        }
+
+        function playBeep() {
             try {
-                const raw = localStorage.getItem(LESSON_STORAGE_KEY);
-                return raw ? JSON.parse(raw) : {};
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const audioCtx = new AudioContext();
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.12);
+            } catch(e) {
+                console.log("Audio play error:", e);
+            }
+        }
+
+        function createSmsLink(phone, text) {
+            let cleanPhone = String(phone).trim();
+            let isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            let separator = isIOS ? '&' : '?';
+            return `sms:${cleanPhone}${separator}body=${encodeURIComponent(text)}`;
+        }
+
+        window.openTab = function(paneId, btnEl) {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(paneId).classList.add('active');
+            btnEl.classList.add('active');
+            if(paneId === 'pane-pay') {
+                syncFeeBoxWithGrade();
+                renderPaymentList();
+            }
+            if(paneId === 'pane-std') renderStudentList();
+        }
+
+        async function apiCall(payload) {
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                return true;
             } catch (e) {
-                return {};
+                console.error("API Error: ", e);
+                return false;
             }
         }
 
-        function saveGradeLessonsStorage() {
-            localStorage.setItem(LESSON_STORAGE_KEY, JSON.stringify(gradeLessons));
+        async function fetchSheetData(sheetName) {
+            try {
+                let response = await fetch(API_URL + "?sheet=" + sheetName);
+                let result = await response.json();
+                if(result.status === "success") return result.data;
+            } catch(e) {
+                console.error("Fetch Error for " + sheetName, e);
+            }
+            return [];
         }
 
-        function saveLessonToBank() {
-            const grade = document.getElementById('bankGradeSelect').value;
-            const code = document.getElementById('bankCodeInput').value.trim();
-            const title = document.getElementById('bankTitleInput').value.trim();
+        async function loadAllData() {
+            let yEl = document.getElementById('pay-filter-year');
+            let mEl = document.getElementById('pay-filter-month');
+            let syEl = document.getElementById('start-year');
+            let smEl = document.getElementById('start-month');
+            if(yEl) yEl.value = currentYearVal;
+            if(mEl) mEl.value = currentMonthVal;
+            if(syEl) syEl.value = currentYearVal;
+            if(smEl) smEl.value = currentMonthVal;
 
-            if (!code || !title) {
-                return alert("කරුණාකර Test/පාඩම් අංකය (උදා: T1) සහ නම ඇතුළත් කරන්න!");
+            syncFeeBoxWithGrade();
+
+            let instData = await fetchSheetData("institutes");
+            if(instData && instData.length > 0) {
+                institutes = instData.map(i => i.name).filter(Boolean);
             }
+            populateInstitutes();
 
-            if (!gradeLessons[grade]) gradeLessons[grade] = [];
-            const existingIdx = gradeLessons[grade].findIndex(item => item.code.toLowerCase() === code.toLowerCase());
-            if (existingIdx >= 0) {
-                gradeLessons[grade][existingIdx] = { code, title };
-            } else {
-                gradeLessons[grade].push({ code, title });
+            let stdData = await fetchSheetData("students");
+            students = {};
+            if(stdData) {
+                stdData.forEach(s => {
+                    if(s.id) {
+                        let paymentsObj = {};
+                        if(s.payments) {
+                            try {
+                                paymentsObj = typeof s.payments === 'object' ? s.payments : JSON.parse(s.payments);
+                            } catch(e) {
+                                let pVal = String(s.payments).trim().toLowerCase();
+                                if(pVal === "true" || pVal === "ගෙවා ඇත") {
+                                    paymentsObj[`${currentYearVal}_${currentMonthVal}`] = true;
+                                }
+                            }
+                        }
+                        
+                        students[String(s.id)] = {
+                            name: s.name || '',
+                            phone: s.phone || '',
+                            grade: s.grade || '',
+                            inst: s.inst || '',
+                            payments: paymentsObj,
+                            cardType: s.cardType || 'Normal'
+                        };
+                    }
+                });
             }
+            renderStudentList();
+            renderPaymentList();
 
-            saveGradeLessonsStorage();
-            document.getElementById('bankCodeInput').value = '';
-            document.getElementById('bankTitleInput').value = '';
-            renderLessonBankList();
-            refreshLessonDropdownForSelectedStudent();
-            if (document.getElementById('viewStuSelect').value) {
-                loadStudentDashboard();
+            let attData = await fetchSheetData("attendance");
+            attendance = [];
+            if(attData) {
+                attendance = attData.map(a => ({
+                    id: String(a.id || ''),
+                    name: a.name || '',
+                    phone: a.phone || '',
+                    time: a.time || '',
+                    date: a.date || a.attendance || '',
+                    grade: a.grade || '',
+                    inst: a.inst || ''
+                }));
+            }
+            renderTable();
+            document.getElementById('loading-overlay').style.display = 'none';
+        }
+
+        window.onload = function() { loadAllData(); }
+
+        window.populateInstitutes = function() {
+            let options = institutes.map(i => `<option value="${i}">${i}</option>`).join('');
+            ['std-inst', 'filter-att-inst', 'filter-manage-inst', 'delete-inst-select', 'pay-filter-inst'].forEach(id => {
+                let el = document.getElementById(id);
+                if(el) el.innerHTML = options;
+            });
+            renderPaymentList();
+            renderStudentList();
+            renderTable();
+        }
+
+        window.addInstitute = async function() {
+            let name = document.getElementById('new-inst-name').value.trim();
+            if(!name) { alert("ආයතනයේ නම ඇතුළත් කරන්න."); return; }
+            if(institutes.includes(name)) { alert("මෙම ආයතනය දැනටමත් ඇත."); return; }
+            institutes.push(name);
+            populateInstitutes();
+            document.getElementById('new-inst-name').value = '';
+            await apiCall({ sheet: 'institutes', action: 'add', row: [name] });
+            alert("ආයතනය එකතු කරන ලදී!");
+            loadAllData();
+        }
+
+        window.deleteInstitute = async function() {
+            let name = document.getElementById('delete-inst-select').value;
+            if(institutes.length <= 1) { alert("අඩුම තරමේ එක ආයතනයක්වත් තිබිය යුතුය."); return; }
+            if(confirm(`"${name}" ආයතනය මකන්නද?`)) {
+                institutes = institutes.filter(i => i !== name);
+                populateInstitutes();
+                await apiCall({ sheet: 'institutes', action: 'delete', id: name });
+                loadAllData();
             }
         }
 
-        function deleteLessonFromBank(grade, code) {
-            if (!gradeLessons[grade]) return;
-            gradeLessons[grade] = gradeLessons[grade].filter(item => item.code !== code);
-            saveGradeLessonsStorage();
-            renderLessonBankList();
-            refreshLessonDropdownForSelectedStudent();
-            if (document.getElementById('viewStuSelect').value) {
-                loadStudentDashboard();
+        window.registerAndGenerateQR = async function() {
+            let id = document.getElementById('std-id').value.trim();
+            let name = document.getElementById('std-name').value.trim();
+            let phone = document.getElementById('std-phone').value.trim();
+            let grade = document.getElementById('std-grade').value;
+            let inst = document.getElementById('std-inst').value;
+            let cardType = document.getElementById('std-card-type').value;
+            
+            if(!id || !name) { 
+                alert("කරුණාකර ID එක සහ නම ඇතුළත් කරන්න."); 
+                return; 
             }
+
+            if(students[id]) {
+                alert(`⚠️ අවවාදයයි: "${id}" යන ID අංකයෙන් දැනටමත් "${students[id].name}" (${students[id].grade} - ${students[id].inst}) ලියාපදිංචි වී ඇත!\n\nකරුණාකර වෙනත් අලුත් ID අංකයක් ලබා දෙන්න.`);
+                return;
+            }
+            
+            students[id] = { name, phone, grade, inst, payments: {}, cardType };
+            
+            generateQRVisual(id, name);
+
+            await apiCall({ sheet: 'students', action: 'add', row: [id, name, phone, grade, inst, JSON.stringify({}), cardType] });
+            renderStudentList();
+            renderPaymentList();
+            alert("✅ ළමයා සාර්ථකව ලියාපදිංචි කර QR කේතය සාදන ලදී!");
         }
 
-        function renderLessonBankList() {
-            const grade = document.getElementById('bankGradeSelect').value;
-            const wrap = document.getElementById('lessonBankChips');
-            const list = gradeLessons[grade] || [];
+        function generateQRVisual(id, name) {
+            let qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+            new QRCode(qrContainer, {
+                text: id, width: 180, height: 180,
+                colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+            });
+            
+            document.getElementById('qr-student-name').innerText = name;
+            document.getElementById('qr-student-id').innerText = "ID: " + id;
+            document.getElementById('qrcode-container').style.display = 'block';
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
 
-            if (list.length === 0) {
-                wrap.innerHTML = `<span class="text-xs text-slate-400">${grade} සඳහා තවම Test/පාඩම් අංක Save කර නැත. ඉහළින් එකතු කරන්න.</span>`;
+        window.viewStudentQR = function(id) {
+            let s = students[id];
+            if(!s) return;
+
+            document.getElementById('std-id').value = id;
+            document.getElementById('std-name').value = s.name;
+            generateQRVisual(id, s.name);
+            alert(`📌 "${s.name}" (ID: ${id}) සඳහා QR කේතය සූදානම් කර ඇත. පහළට ගොස් 'Download QR' මඟින් ලබාගන්න.`);
+        }
+
+        window.editStudent = function(id) {
+            let s = students[id];
+            if(!s) return;
+
+            document.getElementById('std-form-title').innerText = "✏️ ළමයාගේ තොරතුරු වෙනස් කිරීම";
+            document.getElementById('std-inst').value = s.inst;
+            document.getElementById('std-grade').value = s.grade;
+            
+            let idInput = document.getElementById('std-id');
+            idInput.value = id;
+            idInput.disabled = true;
+            idInput.style.opacity = "0.6";
+
+            document.getElementById('std-name').value = s.name;
+            document.getElementById('std-phone').value = s.phone;
+            document.getElementById('std-card-type').value = s.cardType || 'Normal';
+
+            document.getElementById('std-submit-btn').style.display = 'none';
+            document.getElementById('std-update-btn').style.display = 'block';
+
+            generateQRVisual(id, s.name);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.updateExistingStudent = async function() {
+            let id = document.getElementById('std-id').value.trim();
+            let name = document.getElementById('std-name').value.trim();
+            let phone = document.getElementById('std-phone').value.trim();
+            let grade = document.getElementById('std-grade').value;
+            let inst = document.getElementById('std-inst').value;
+            let cardType = document.getElementById('std-card-type').value;
+
+            if(!id || !students[id] || !name) {
+                alert("කරුණාකර නිවැරදි තොරතුරු ඇතුළත් කරන්න.");
                 return;
             }
 
-            wrap.innerHTML = list.map(item => `
-                <span class="inline-flex items-center gap-2 bg-purple-100 border border-purple-300 text-purple-950 px-3 py-1.5 rounded-full text-xs font-semibold">
-                    <b>${item.code}</b>: ${item.title}
-                    <button type="button" onclick="deleteLessonFromBank('${grade}', '${item.code}')" class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer" title="මකන්න">×</button>
-                </span>
-            `).join("");
+            let existingPayments = students[id].payments || {};
+            students[id] = { name, phone, grade, inst, payments: existingPayments, cardType };
+
+            generateQRVisual(id, name);
+
+            let jsonStringPayments = JSON.stringify(existingPayments);
+            await apiCall({ sheet: 'students', action: 'update', id: id, row: [id, name, phone, grade, inst, jsonStringPayments, cardType] });
+            
+            renderStudentList();
+            renderPaymentList();
+            alert("✅ ළමයාගේ තොරතුරු සාර්ථකව අප්ඩේට් කරන ලදී!");
+            resetStudentForm();
         }
 
-        function getLessonDisplayName(grade, examCode) {
-            const codeStr = String(examCode || "").trim();
-            const list = gradeLessons[grade] || [];
-            const found = list.find(item => item.code.toLowerCase() === codeStr.toLowerCase());
-            if (found) {
-                return `${found.code} - ${found.title}`;
+        window.resetStudentForm = function() {
+            document.getElementById('std-form-title').innerText = "➕ ළමයා එකතු කිරීම";
+            let idInput = document.getElementById('std-id');
+            idInput.value = '';
+            idInput.disabled = false;
+            idInput.style.opacity = "1";
+
+            document.getElementById('std-name').value = '';
+            document.getElementById('std-phone').value = '';
+            document.getElementById('std-card-type').value = 'Normal';
+            
+            document.getElementById('std-submit-btn').style.display = 'block';
+            document.getElementById('std-update-btn').style.display = 'none';
+            document.getElementById('qrcode-container').style.display = 'none';
+        }
+
+        window.processAttendance = async function(studentId) {
+            let std = students[studentId];
+            let statusBox = document.getElementById('status-box');
+            statusBox.style.display = 'block';
+
+            if(!std) {
+                statusBox.innerHTML = `❌ හඳුනා නොගත් ID අංකයකි: ${studentId}`;
+                return;
             }
-            return codeStr;
-        }
 
-        function getActiveGradeForMarksEntry() {
-            const stuId = document.getElementById('marksStuSelect').value;
-            const stu = students.find(s => s.id === stuId);
-            if (stu && stu.grade) return stu.grade;
-            const selectedGrade = document.getElementById('marksGradeSelect').value;
-            if (selectedGrade) return selectedGrade;
-            return document.getElementById('bankGradeSelect').value;
-        }
+            playBeep();
 
-        function refreshLessonDropdownForSelectedStudent() {
-            const grade = getActiveGradeForMarksEntry();
-            const dd = document.getElementById('savedExamDropdown');
-            const list = gradeLessons[grade] || [];
+            let date = new Date().toLocaleDateString();
+            let time = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+            let alreadyMarked = attendance.some(a => a.id === studentId && a.date === date);
 
-            dd.innerHTML = `<option value="">-- ${grade} Test / පාඩමක් තෝරන්න --</option>`;
-            list.forEach(item => {
-                dd.innerHTML += `<option value="${item.code}">${item.code} - ${item.title}</option>`;
-            });
-            dd.value = '';
-        }
+            if(!alreadyMarked) {
+                let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date, grade: std.grade, inst: std.inst };
+                attendance.push(attRecord);
+                renderTable();
 
-        function applySavedExamCode() {
-            const chosenCode = document.getElementById('savedExamDropdown').value;
-            document.getElementById('examName').value = chosenCode || '';
-        }
-
-        function onStudentSelectedForMarks() {
-            clearExamInput();
-            refreshLessonDropdownForSelectedStudent();
-        }
-
-        function toggleTierListVisibility() {
-            isTierListHidden = !isTierListHidden;
-            const listBox = document.getElementById('tierInteractiveList');
-            const btn = document.getElementById('toggleTierListBtn');
-            if (isTierListHidden) {
-                listBox.classList.add('hidden');
-                btn.innerText = '👁️ ලැයිස්තුව පෙන්වන්න';
+                await apiCall({ sheet: 'attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, date, time] });
+                
+                statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> පැමිණියා! (${time})`;
             } else {
-                listBox.classList.remove('hidden');
-                btn.innerText = '🙈 ලැයිස්තුව සඟවන්න';
+                statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
             }
         }
 
-        function clearExamInput() {
-            document.getElementById('examName').value = '';
-            document.getElementById('savedExamDropdown').value = '';
-            document.getElementById('examScore').value = '';
-        }
+        try {
+            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }).render((decodedText) => {
+                processAttendance(decodedText);
+            }, (error) => {});
+        } catch(e) { console.log(e); }
 
-        function setLoading(isLoading, message = "Google Sheet සමඟ සම්බන්ධ වෙමින්...") {
-            const overlay = document.getElementById('loadingOverlay');
-            document.getElementById('loadingText').innerText = message;
-            if (isLoading) overlay.classList.remove('hidden');
-            else overlay.classList.add('hidden');
-        }
+        window.searchStudentForManualAtt = function() {
+            let query = document.getElementById('manual-search-input').value.toLowerCase().trim();
+            let resDiv = document.getElementById('manual-search-results');
+            if(!resDiv) return;
+            resDiv.innerHTML = '';
+            if(!query) return;
 
-        function closeReportModal() {
-            document.getElementById('reportModal').classList.add('hidden');
-            document.getElementById('printOnlyArea').innerHTML = "";
-        }
-
-        function triggerSinglePrint() {
-            const modalHtml = document.getElementById('printModalContent').innerHTML;
-            document.getElementById('printOnlyArea').innerHTML = modalHtml;
-            setTimeout(() => {
-                window.print();
-            }, 100);
-        }
-
-        function parseCompactRecordsString(stuId, recordsStr) {
-            const out = [];
-            if (!recordsStr) return out;
-            const parts = String(recordsStr).split("||");
-            parts.forEach(part => {
-                const token = part.trim();
-                if (!token) return;
-
-                let exam = "";
-                let rawVal = "";
-
-                const colonIdx = token.lastIndexOf(":");
-                const eqIdx = token.lastIndexOf("=");
-                const sepIdx = colonIdx !== -1 ? colonIdx : eqIdx;
-
-                if (sepIdx !== -1) {
-                    exam = token.slice(0, sepIdx).trim();
-                    rawVal = token.slice(sepIdx + 1).trim();
-                } else {
-                    const spaceMatch = token.match(/^([^\s]+)\s+(.+)$/);
-                    if (spaceMatch) {
-                        exam = spaceMatch[1].trim();
-                        rawVal = spaceMatch[2].trim();
-                    }
-                }
-
-                if (!exam || rawVal === "") return;
-
-                if (rawVal.toLowerCase() === "absent" || rawVal.toLowerCase() === "ab") {
-                    out.push({ stuId: String(stuId).trim(), exam, score: "Absent", grade: "Absent", isAbsent: true });
-                } else {
-                    const num = Number(rawVal);
-                    if (!isNaN(num) && isFinite(num)) {
-                        out.push({ stuId: String(stuId).trim(), exam, score: num, grade: calculateGrade(num), isAbsent: false });
-                    }
+            Object.keys(students).forEach(id => {
+                let s = students[id];
+                if(id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query)) {
+                    resDiv.innerHTML += `
+                        <div style="background:#1e293b; padding:8px; margin-top:4px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; border:1px solid #475569;">
+                            <div><b>${s.name}</b> (${id}) - <small>${s.grade}</small></div>
+                            <button class="btn btn-success" style="width:auto; padding:4px 8px; margin:0;" onclick="manualMark('${id}')">මාක් කරන්න</button>
+                        </div>
+                    `;
                 }
             });
-            return out;
         }
 
-        function normalizeMarksData(rawMarks) {
-            if (!Array.isArray(rawMarks)) return [];
-            const normalized = [];
+        window.manualMark = function(id) {
+            processAttendance(id);
+            document.getElementById('manual-search-input').value = '';
+            document.getElementById('manual-search-results').innerHTML = '';
+        }
 
-            rawMarks.forEach(item => {
-                if (!item) return;
-                const stuId = String(item.stuId ?? item.StuID ?? item.stuid ?? item.id ?? "").trim();
-                const compactStr = item.records ?? item.Records ?? item.record ?? item.raw ?? "";
+        window.togglePaymentList = function() {
+            showPaymentListFlag = !showPaymentListFlag;
+            let wrapper = document.getElementById('payment-table-wrapper');
+            if(wrapper) wrapper.style.display = showPaymentListFlag ? 'block' : 'none';
+            if(showPaymentListFlag) renderPaymentList();
+        }
 
-                if (stuId && compactStr) {
-                    const parsed = parseCompactRecordsString(stuId, compactStr);
-                    if (parsed.length > 0) {
-                        normalized.push(...parsed);
-                        return;
+        function getStudentArrears(student, startY, startM, endY, endM, defaultFee) {
+            if (student.cardType === 'Free') return { count: 0, amount: 0 };
+            
+            let sY = parseInt(startY);
+            let sMIdx = monthNamesSinhala.indexOf(startM);
+            let eY = parseInt(endY);
+            let eMIdx = monthNamesSinhala.indexOf(endM);
+
+            let unpaidCount = 0;
+
+            for (let y = sY; y <= eY; y++) {
+                let mStart = (y === sY) ? sMIdx : 0;
+                let mEnd = (y === eY) ? eMIdx : 11;
+
+                for (let m = mStart; m <= mEnd; m++) {
+                    let mName = monthNamesSinhala[m];
+                    let key = `${y}_${mName}`;
+                    if (!student.payments || !student.payments[key]) {
+                        unpaidCount++;
                     }
                 }
+            }
+            return { count: unpaidCount, amount: unpaidCount * defaultFee };
+        }
 
-                let exam = String(item.exam ?? item.Exam ?? item.lesson ?? "").trim();
-                let rawScore = item.score ?? item.Score ?? "";
+        window.renderPaymentList = function() {
+            let instEl = document.getElementById('pay-filter-inst');
+            let gradeEl = document.getElementById('pay-filter-grade');
+            
+            let startYEl = document.getElementById('start-year');
+            let startMEl = document.getElementById('start-month');
+            let endYEl = document.getElementById('pay-filter-year');
+            let endMEl = document.getElementById('pay-filter-month');
+            let feeEl = document.getElementById('class-fee-input');
+            
+            if(!instEl || !gradeEl || !startYEl || !startMEl || !endYEl || !endMEl) return;
+            
+            let selectedInst = instEl.value;
+            let selectedGrade = gradeEl.value;
+            
+            let startY = startYEl.value;
+            let startM = startMEl.value;
+            let endY = endYEl.value;
+            let endM = endMEl.value;
+            
+            let defaultClassFee = parseFloat(feeEl ? feeEl.value : getSavedOrDefaultFee(selectedGrade));
+            if (isNaN(defaultClassFee)) defaultClassFee = getSavedOrDefaultFee(selectedGrade);
+            let targetKey = `${endY}_${endM}`;
 
-                if (stuId && exam && (rawScore === "" || rawScore === null || rawScore === undefined) && exam.includes(":")) {
-                    const parsedInline = parseCompactRecordsString(stuId, exam);
-                    if (parsedInline.length > 0) {
-                        normalized.push(...parsedInline);
-                        return;
-                    }
-                }
+            let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
-                if (stuId && exam) {
-                    const strVal = String(rawScore).trim();
-                    if (strVal.toLowerCase() === "absent" || strVal.toLowerCase() === "ab") {
-                        normalized.push({ stuId, exam, score: "Absent", grade: "Absent", isAbsent: true });
+            let totalStudentsCount = 0;
+            let paidCount = 0;
+            let unpaidCount = 0;
+            let totalRevenue = 0;
+
+            sortedIds.sort((idA, idB) => {
+                let sA = students[idA];
+                let sB = students[idB];
+                let paidA = (sA.cardType === 'Free') || !!(sA.payments && sA.payments[targetKey]);
+                let paidB = (sB.cardType === 'Free') || !!(sB.payments && sB.payments[targetKey]);
+                if (paidA === paidB) return idA.localeCompare(idB, undefined, { numeric: true });
+                return paidA ? 1 : -1;
+            });
+
+            sortedIds.forEach(id => {
+                let s = students[id];
+                if(s.inst === selectedInst && s.grade === selectedGrade) {
+                    let isFree = (s.cardType === 'Free');
+                    let payVal = s.payments ? s.payments[targetKey] : undefined;
+
+                    if(isFree) {
+                        paidCount++;
+                    } else if(payVal) {
+                        paidCount++;
+                        let amount = (typeof payVal === 'number') ? payVal : defaultClassFee;
+                        totalRevenue += amount;
                     } else {
-                        const num = Number(strVal);
-                        if (!isNaN(num) && isFinite(num)) {
-                            normalized.push({
-                                stuId,
-                                exam,
-                                score: num,
-                                grade: item.grade || calculateGrade(num),
-                                isAbsent: false
-                            });
+                        unpaidCount++;
+                    }
+                    totalStudentsCount++;
+                }
+            });
+
+            document.getElementById('dash-total-students').innerText = totalStudentsCount;
+            document.getElementById('dash-paid-count').innerText = paidCount;
+            document.getElementById('dash-unpaid-count').innerText = unpaidCount;
+            document.getElementById('dash-total-revenue').innerText = "Rs. " + totalRevenue.toLocaleString();
+
+            let wrapper = document.getElementById('payment-table-wrapper');
+            if(!wrapper || wrapper.style.display === 'none') return;
+
+            let tbody = document.getElementById('payment-list-table'); if(!tbody) return; tbody.innerHTML = '';
+            let searchInput = document.getElementById('pay-search-input');
+            let query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+            let count = 0;
+            sortedIds.forEach(id => {
+                let s = students[id];
+                if(s.inst === selectedInst && s.grade === selectedGrade) {
+                    let matchesQuery = !query || id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query);
+                    if(matchesQuery) {
+                        count++;
+                        let isFree = (s.cardType === 'Free');
+                        let payVal = s.payments ? s.payments[targetKey] : undefined;
+                        let isPaidThisMonth = !!payVal;
+
+                        if(isFree) {
+                            tbody.innerHTML += `
+                                <tr>
+                                    <td style="text-align:left; padding-left:8px;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small></td>
+                                    <td><span class="badge-free">Free Card</span></td>
+                                    <td><small style="color:#94a3b8;">නොමිලේ</small></td>
+                                </tr>
+                            `;
+                        } else {
+                            let arrears = getStudentArrears(s, startY, startM, endY, endM, defaultClassFee);
+                            let arrearsBadge = (arrears.count > 0) ? `<br><span class="badge-arrears">අරියස්: මාස ${arrears.count} (Rs. ${arrears.amount})</span>` : '<br><span style="color:var(--accent); font-size:11px;">සියල්ල ගෙවා ඇත</span>';
+                            let paidAmt = (typeof payVal === 'number') ? payVal : defaultClassFee;
+                            let paidAmtBadge = isPaidThisMonth ? `<br><span style="color:#38bdf8; font-size:11px;">Rs. ${paidAmt}</span>` : '';
+                            let statusText = isPaidThisMonth ? `ගෙවා ඇත ${paidAmtBadge}` : `ගෙවා නැත`;
+                            let statusColor = isPaidThisMonth ? "var(--accent)" : "var(--danger)";
+                            let btnText = isPaidThisMonth ? '❌ අවලංගු' : '✅ ගෙව්වා මාක්';
+                            let btnClass = isPaidThisMonth ? 'btn btn-danger' : 'btn btn-success';
+                            
+                            let smsBtnHtml = '';
+                            if (isPaidThisMonth && s.phone) {
+                                let smsMsg = `පන්ති ගාස්තු ගෙවීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${s.name} (${s.grade}) ${endY} ${endM} මාසය සඳහා පන්ති කාඩ්පත (Rs. ${paidAmt}) ලබා ගන්නා ලදී. ස්තූතියි! - හිතන අයගේ ගණන් පන්තිය`;
+                                let smsUrl = createSmsLink(s.phone, smsMsg);
+                                smsBtnHtml = `<br><a href="${smsUrl}" class="btn btn-sms" style="padding:4px 6px; font-size:11px; text-decoration:none; display:inline-block; margin-top:4px; width:auto;">📩 SMS</a>`;
+                            }
+
+                            tbody.innerHTML += `
+                                <tr>
+                                    <td style="text-align:left; padding-left:8px;"><b>${s.name}</b><br><small style="color:#94a3b8;">ID: ${id}</small>${arrearsBadge}</td>
+                                    <td><span style="color:${statusColor}; font-weight:bold;">${statusText}</span></td>
+                                    <td>
+                                        <button class="${btnClass}" style="padding:5px 6px; font-size:11px; width:auto; margin:0;" onclick="togglePayment('${id}')">${btnText}</button>
+                                        ${smsBtnHtml}
+                                    </td>
+                                </tr>
+                            `;
                         }
                     }
                 }
             });
 
-            return normalized;
-        }
-
-        async function fetchDataFromSheet() {
-            setLoading(true, "Google Sheet වෙතින් දත්ත ලබාගනිමින්...");
-            try {
-                const response = await fetch(SCRIPT_URL);
-                const data = await response.json();
-                if (data.error) throw new Error(data.error);
-
-                const rawStudents = data.students || [];
-                students = rawStudents.map(s => ({
-                    id: String(s.id ?? s.Id ?? s.StuID ?? s.stuId ?? "").trim(),
-                    name: String(s.name ?? s.Name ?? "").trim(),
-                    grade: String(s.grade ?? s.Grade ?? "").trim(),
-                    institute: String(s.institute ?? s.Institute ?? "").trim()
-                })).filter(s => s.id && s.name);
-
-                marksData = normalizeMarksData(data.marks || []);
-
-                refreshAllDropdowns();
-                refreshLessonDropdownForSelectedStudent();
-                renderTierSection();
-                if (document.getElementById('viewStuSelect').value) {
-                    loadStudentDashboard();
-                }
-            } catch (error) {
-                console.error("Error fetching data:", error);
-                alert("Google Sheet වෙතින් දත්ත ලබාගැනීමේදී දෝෂයක් ඇති විය! " + (error.message || ""));
-            } finally {
-                setLoading(false);
+            if(count === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:15px;">මෙම ශ්‍රේණියට ළමුන් හමු නොවීය.</td></tr>`;
             }
         }
 
-        function getUniqueInstitutes() {
-            const insts = students.map(s => s.institute);
-            return [...new Set(insts)].filter(Boolean);
-        }
+        window.togglePayment = async function(id) {
+            let yearEl = document.getElementById('pay-filter-year');
+            let monthEl = document.getElementById('pay-filter-month');
+            let feeEl = document.getElementById('class-fee-input');
+            let grade = students[id] ? students[id].grade : document.getElementById('pay-filter-grade').value;
+            let currentFee = parseFloat(feeEl ? feeEl.value : getSavedOrDefaultFee(grade));
+            if (isNaN(currentFee)) currentFee = getSavedOrDefaultFee(grade);
+            let targetKey = `${yearEl.value}_${monthEl.value}`;
 
-        function refreshAllDropdowns() {
-            const institutes = getUniqueInstitutes();
-
-            const marksInstSelect = document.getElementById('marksInstSelect');
-            const currentMarksInst = marksInstSelect.value;
-            marksInstSelect.innerHTML = '<option value="">-- ආයතනය තෝරන්න --</option>';
-            institutes.forEach(inst => {
-                marksInstSelect.innerHTML += `<option value="${inst}">${inst}</option>`;
-            });
-            marksInstSelect.value = institutes.includes(currentMarksInst) ? currentMarksInst : '';
-            updateMarksGradeDropdown();
-
-            const viewInstSelect = document.getElementById('filterViewInst');
-            const currentViewInst = viewInstSelect.value;
-            viewInstSelect.innerHTML = '<option value="">-- සියලු ආයතන --</option>';
-            institutes.forEach(inst => {
-                viewInstSelect.innerHTML += `<option value="${inst}">${inst}</option>`;
-            });
-            viewInstSelect.value = institutes.includes(currentViewInst) ? currentViewInst : '';
-            updateViewGradeDropdown();
-
-            const tierInstSelect = document.getElementById('tierInstSelect');
-            const currentTierInst = tierInstSelect.value;
-            tierInstSelect.innerHTML = '<option value="">-- සියලු ආයතන --</option>';
-            institutes.forEach(inst => {
-                tierInstSelect.innerHTML += `<option value="${inst}">${inst}</option>`;
-            });
-            tierInstSelect.value = institutes.includes(currentTierInst) ? currentTierInst : '';
-            updateTierGrades();
-        }
-
-        function updateTierGrades() {
-            const selectedInst = document.getElementById('tierInstSelect').value;
-            const gradeSelect = document.getElementById('tierGradeSelect');
-            const currentGrade = gradeSelect.value;
-            gradeSelect.innerHTML = '<option value="">-- සියලු ශ්‍රේණි --</option>';
-
-            const filtered = selectedInst ? students.filter(s => s.institute === selectedInst) : students;
-            const grades = [...new Set(filtered.map(s => s.grade))].filter(Boolean);
-            grades.forEach(g => {
-                gradeSelect.innerHTML += `<option value="${g}">${g}</option>`;
-            });
-            if (grades.includes(currentGrade)) gradeSelect.value = currentGrade;
-        }
-
-        function getStudentScoreForTier(stuId, metric) {
-            const validMarks = marksData
-                .filter(m => m.stuId === stuId)
-                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
-                .filter(m => m.numScore !== null);
-
-            if (validMarks.length === 0) return null;
-            if (metric === "latest") return validMarks[validMarks.length - 1].numScore;
-            const sum = validMarks.reduce((acc, m) => acc + m.numScore, 0);
-            return Number((sum / validMarks.length).toFixed(1));
-        }
-
-        function setActiveTier(tier) {
-            activeTier = tier;
-            const styles = {
-                high: {
-                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-600 text-white shadow transition flex items-center justify-center gap-2 cursor-pointer",
-                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-emerald-600 bg-emerald-100 text-emerald-950 hover:bg-emerald-200 shadow transition flex items-center justify-center gap-2 cursor-pointer"
-                },
-                mid: {
-                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-500 text-slate-950 shadow transition flex items-center justify-center gap-2 cursor-pointer",
-                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-amber-500 bg-amber-100 text-amber-950 hover:bg-amber-200 shadow transition flex items-center justify-center gap-2 cursor-pointer"
-                },
-                low: {
-                    active: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-600 text-white shadow transition flex items-center justify-center gap-2 cursor-pointer",
-                    inactive: "flex-1 min-w-[150px] py-3 px-4 rounded-xl font-bold text-sm border-2 border-rose-600 bg-rose-100 text-rose-950 hover:bg-rose-200 shadow transition flex items-center justify-center gap-2 cursor-pointer"
-                },
-                all: {
-                    active: "py-3 px-4 rounded-xl font-bold text-sm border-2 border-indigo-600 bg-indigo-600 text-white transition cursor-pointer",
-                    inactive: "py-3 px-4 rounded-xl font-bold text-sm border-2 border-indigo-400 bg-indigo-100 text-indigo-950 hover:bg-indigo-200 transition cursor-pointer"
-                }
-            };
-
-            ["high", "mid", "low", "all"].forEach(t => {
-                document.getElementById("btn-" + t).className = (t === tier) ? styles[t].active : styles[t].inactive;
-            });
-
-            if (isTierListHidden) {
-                toggleTierListVisibility();
-            } else {
-                renderTierTableOnly();
-            }
-        }
-
-        function getCategorizedStudents() {
-            const selectedInst = document.getElementById('tierInstSelect').value;
-            const selectedGrade = document.getElementById('tierGradeSelect').value;
-            const metric = document.getElementById('tierMetricSelect').value;
-
-            let pool = students;
-            if (selectedInst) pool = pool.filter(s => s.institute === selectedInst);
-            if (selectedGrade) pool = pool.filter(s => s.grade === selectedGrade);
-
-            const high = [];
-            const mid = [];
-            const low = [];
-
-            pool.forEach(s => {
-                const score = getStudentScoreForTier(s.id, metric);
-                if (score === null) return;
-                const item = { ...s, score };
-                if (score >= 75) high.push(item);
-                else if (score >= 40) mid.push(item);
-                else low.push(item);
-            });
-
-            high.sort((a, b) => b.score - a.score);
-            mid.sort((a, b) => b.score - a.score);
-            low.sort((a, b) => b.score - a.score);
-
-            return { high, mid, low };
-        }
-
-        function renderTierSection() {
-            const { high, mid, low } = getCategorizedStudents();
-            document.getElementById("count-high").innerText = high.length;
-            document.getElementById("count-mid").innerText = mid.length;
-            document.getElementById("count-low").innerText = low.length;
-            renderTierTableOnly();
-        }
-
-        function renderTierTableOnly() {
-            const { high, mid, low } = getCategorizedStudents();
-            let list = [];
-            if (activeTier === "high") list = high.map(x => ({ ...x, tierLabel: "හොඳම", badgeClass: "bg-emerald-100 text-emerald-900 border border-emerald-300" }));
-            else if (activeTier === "mid") list = mid.map(x => ({ ...x, tierLabel: "මධ්‍යම", badgeClass: "bg-amber-100 text-amber-950 border border-amber-300" }));
-            else if (activeTier === "low") list = low.map(x => ({ ...x, tierLabel: "දුර්වල", badgeClass: "bg-rose-100 text-rose-900 border border-rose-300" }));
-            else {
-                list = [
-                    ...high.map(x => ({ ...x, tierLabel: "හොඳම", badgeClass: "bg-emerald-100 text-emerald-900 border border-emerald-300" })),
-                    ...mid.map(x => ({ ...x, tierLabel: "මධ්‍යම", badgeClass: "bg-amber-100 text-amber-950 border border-amber-300" })),
-                    ...low.map(x => ({ ...x, tierLabel: "දුර්වල", badgeClass: "bg-rose-100 text-rose-900 border border-rose-300" }))
-                ];
-            }
-
-            const tbody = document.getElementById("tierTableBody");
-            if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">මෙම කාණ්ඩයට අදාළ ලකුණු සහිත ශිෂ්‍යයින් නොමැත.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = list.map((s, idx) => `
-                <tr class="border-b border-slate-200 hover:bg-amber-50/40">
-                    <td class="py-2.5 px-3 font-medium">${idx + 1}</td>
-                    <td class="py-2.5 px-3 text-slate-600">${s.id}</td>
-                    <td class="py-2.5 px-3 font-semibold text-slate-900">${s.name}</td>
-                    <td class="py-2.5 px-3 text-slate-600 text-xs">${s.institute} (${s.grade})</td>
-                    <td class="py-2.5 px-3 font-bold">${s.score}</td>
-                    <td class="py-2.5 px-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${s.badgeClass}">${s.tierLabel}</span></td>
-                    <td class="py-2.5 px-3">
-                        <button onclick="openStudentProfileById('${s.id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">බලන්න</button>
-                    </td>
-                </tr>
-            `).join("");
-        }
-
-        function downloadTierPDF() {
-            const { high, mid, low } = getCategorizedStudents();
-            const inst = document.getElementById('tierInstSelect').value || "සියලු ආයතන";
-            const grd = document.getElementById('tierGradeSelect').value || "සියලු ශ්‍රේණි";
-            const metricText = document.getElementById('tierMetricSelect').value === "latest" ? "අවසන් පරීක්ෂණ ලකුණ" : "සාමාන්‍ය ලකුණ";
-
-            const makeTable = (title, headerBg, arr, emptyMsg) => {
-                const rows = arr.length
-                    ? arr.map((s, i) => `
-                        <tr>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.id}</td>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:600;">${s.name}</td>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.institute}</td>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;">${s.grade}</td>
-                            <td style="border:1px solid #cbd5e1;padding:6px 8px;font-weight:700;">${s.score}</td>
-                        </tr>`).join("")
-                    : `<tr><td colspan="6" style="border:1px solid #cbd5e1;padding:10px;text-align:center;color:#64748b;">${emptyMsg}</td></tr>`;
-
-                return `
-                    <div style="margin-bottom:20px;">
-                        <div style="background:${headerBg};padding:8px 12px;font-weight:700;font-size:14px;border-radius:6px;margin-bottom:8px;">${title} (${arr.length})</div>
-                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
-                            <thead>
-                                <tr style="background:#f1f5f9;">
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">#</th>
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ID</th>
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">නම</th>
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ආයතනය</th>
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ශ්‍රේණිය</th>
-                                    <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">ලකුණ</th>
-                                </tr>
-                            </thead>
-                            <tbody>${rows}</tbody>
-                        </table>
-                    </div>`;
-            };
-
-            document.getElementById('printModalContent').innerHTML = `
-                <div style="border-bottom:2px solid #e2e8f0;padding-bottom:10px;margin-bottom:16px;">
-                    <h2 style="font-size:20px;font-weight:800;margin:0;">ශිෂ්‍ය ලකුණු මට්ටම් වාර්තාව (වැඩිම සිට අඩුම දක්වා)</h2>
-                    <p style="font-size:12px;color:#475569;margin:4px 0 0;">ආයතනය: ${inst} | ශ්‍රේණිය: ${grd} | මිණුම: ${metricText}</p>
-                </div>
-                ${makeTable("1. හොඳම ලකුණු මට්ටම (75 හෝ ඊට වැඩි)", "#d1fae5", high, "හොඳම මට්ටමේ ශිෂ්‍යයින් නොමැත")}
-                ${makeTable("2. මධ්‍යම ලකුණු මට්ටම (40 – 74 අතර)", "#fef3c7", mid, "මධ්‍යම මට්ටමේ ශිෂ්‍යයින් නොමැත")}
-                ${makeTable("3. දුර්වල ලකුණු මට්ටම (40 ට අඩු)", "#ffe4e6", low, "දුර්වල මට්ටමේ ශිෂ්‍යයින් නොමැත")}
-            `;
-            document.getElementById('reportModal').classList.remove('hidden');
-        }
-
-        function updateMarksGradeDropdown() {
-            const selectedInst = document.getElementById('marksInstSelect').value;
-            const gradeSelect = document.getElementById('marksGradeSelect');
-            gradeSelect.innerHTML = '<option value="">-- ශ්‍රේණිය තෝරන්න --</option>';
-
-            if(!selectedInst) return;
-
-            const grades = [...new Set(students.filter(s => s.institute === selectedInst).map(s => s.grade))];
-            grades.forEach(g => {
-                gradeSelect.innerHTML += `<option value="${g}">${g}</option>`;
-            });
-            filterStudentsForMarks();
-        }
-
-        function updateViewGradeDropdown() {
-            const selectedInst = document.getElementById('filterViewInst').value;
-            const gradeSelect = document.getElementById('filterViewGrade');
-            gradeSelect.innerHTML = '<option value="">-- සියලු ශ්‍රේණි --</option>';
-
-            const filteredStudents = selectedInst ? students.filter(s => s.institute === selectedInst) : students;
-            const grades = [...new Set(filteredStudents.map(s => s.grade))];
+            if(!students[id].payments) students[id].payments = {};
             
-            grades.forEach(g => {
-                gradeSelect.innerHTML += `<option value="${g}">${g}</option>`;
-            });
-            filterStudentsForView();
-        }
-
-        async function addStudent() {
-            let institute = document.getElementById('stuInstitute').value.trim();
-            const grade = document.getElementById('stuGrade').value;
-            const id = document.getElementById('stuId').value.trim();
-            const name = document.getElementById('stuName').value.trim();
-
-            if(!institute || !id || !name) return alert("කරුණාකර ආයතනය, ID සහ නම සම්පූර්ණ කරන්න!");
-            if(students.some(s => s.id === id)) return alert("මෙම ID එක දැනටමත් ඇතුළත් කර ඇත!");
-
-            setLoading(true, "ශිෂ්‍ය තොරතුරු Google Sheet එකට සුරකිමින්...");
-            try {
-                await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ action: "addStudent", id, name, grade, institute })
-                });
-
-                students.push({ id, name, grade, institute });
-                refreshAllDropdowns();
-                renderTierSection();
-
-                document.getElementById('stuId').value = '';
-                document.getElementById('stuName').value = '';
-                alert(`${institute} ආයතනයේ ${grade} පන්තියට ශිෂ්‍යයා සාර්ථකව එකතු කළා!`);
-            } catch (error) {
-                console.error(error);
-                alert("දත්ත Save කිරීමේදී දෝෂයක් ඇති විය!");
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        function filterStudentsForMarks() {
-            const selectedInst = document.getElementById('marksInstSelect').value;
-            const selectedGrade = document.getElementById('marksGradeSelect').value;
-            const select = document.getElementById('marksStuSelect');
-            select.innerHTML = '<option value="">-- ළමයා තෝරන්න --</option>';
-
-            let filtered = students;
-            if(selectedInst) filtered = filtered.filter(s => s.institute === selectedInst);
-            if(selectedGrade) filtered = filtered.filter(s => s.grade === selectedGrade);
-
-            filtered.forEach(s => {
-                select.innerHTML += `<option value="${s.id}">${s.name} (${s.id})</option>`;
-            });
-            clearExamInput();
-            refreshLessonDropdownForSelectedStudent();
-        }
-
-        function filterStudentsForView() {
-            const selectedInst = document.getElementById('filterViewInst').value;
-            const selectedGrade = document.getElementById('filterViewGrade').value;
-            const select = document.getElementById('viewStuSelect');
-            select.innerHTML = '<option value="">-- ශිෂ්‍යයෙකු තෝරන්න --</option>';
-
-            let filtered = students;
-            if(selectedInst) filtered = filtered.filter(s => s.institute === selectedInst);
-            if(selectedGrade) filtered = filtered.filter(s => s.grade === selectedGrade);
-
-            filtered.forEach(s => {
-                select.innerHTML += `<option value="${s.id}">${s.name} (${s.id}) - [${s.institute}]</option>`;
-            });
-        }
-
-        function calculateGrade(score) {
-            if(score >= 75) return 'A';
-            if(score >= 65) return 'B';
-            if(score >= 55) return 'C';
-            if(score >= 40) return 'S';
-            return 'F';
-        }
-
-        async function addMarks(markAsAbsent = false) {
-            const stuId = document.getElementById('marksStuSelect').value;
-            const exam = document.getElementById('examName').value.trim();
-
-            if (!stuId || !exam) {
-                return alert("කරුණාකර ශිෂ්‍යයා සහ Test/පාඩම් Code එක (උදා: T1) තෝරන්න හෝ ඇතුළත් කරන්න!");
+            if(students[id].payments[targetKey]) {
+                delete students[id].payments[targetKey];
+            } else {
+                students[id].payments[targetKey] = currentFee;
             }
 
-            let scoreValue = "Absent";
-            let gradeValue = "Absent";
+            renderPaymentList();
+            
+            let jsonStringPayments = JSON.stringify(students[id].payments);
+            await apiCall({ sheet: 'students', action: 'update', id: id, row: [id, students[id].name, students[id].phone, students[id].grade, students[id].inst, jsonStringPayments, students[id].cardType || 'Normal'] });
+        }
 
-            if (!markAsAbsent) {
-                const rawScore = document.getElementById('examScore').value.trim();
-                if (rawScore === "" || rawScore.toLowerCase() === "absent" || rawScore.toLowerCase() === "ab") {
-                    scoreValue = "Absent";
-                    gradeValue = "Absent";
-                } else {
-                    const numScore = parseFloat(rawScore);
-                    if (isNaN(numScore) || numScore < 0 || numScore > 100) {
-                        return alert("කරුණාකර 0 සිට 100 දක්වා වලංගු ලකුණක් ඇතුළත් කරන්න (හෝ Absent ලෙස Save කරන්න)!");
-                    }
-                    scoreValue = numScore;
-                    gradeValue = calculateGrade(numScore);
+        window.exportPaymentsToExcel = function() {
+            let selectedInst = document.getElementById('pay-filter-inst').value;
+            let selectedGrade = document.getElementById('pay-filter-grade').value;
+            let startY = document.getElementById('start-year').value;
+            let startM = document.getElementById('start-month').value;
+            let endY = document.getElementById('pay-filter-year').value;
+            let endM = document.getElementById('pay-filter-month').value;
+            let defaultFee = parseFloat(document.getElementById('class-fee-input').value) || getSavedOrDefaultFee(selectedGrade);
+
+            let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            let filteredList = [];
+            sortedIds.forEach(id => {
+                let s = students[id];
+                if(s.inst === selectedInst && s.grade === selectedGrade) {
+                    let isFree = (s.cardType === 'Free');
+                    let arrears = getStudentArrears(s, startY, startM, endY, endM, defaultFee);
+                    
+                    let statusStr = isFree ? "Free Card" : `අරියස් මාස: ${arrears.count}, මුළු Rs.${arrears.amount}`;
+                    filteredList.push({
+                        id: id, name: s.name, phone: s.phone, grade: s.grade, inst: s.inst, status: statusStr
+                    });
                 }
+            });
+
+            if(filteredList.length === 0) { alert("බාගත කිරීමට ළමුන්ගේ දත්ත නොමැත."); return; }
+
+            let csv = `ID,නම,දුරකථන අංකය,පන්තිය,ආයතනය,කාල සීමාව (${startM} ${startY} සිට ${endM} ${endY}),අරියස් විස්තරය\n`;
+            filteredList.forEach(item => {
+                csv += `"${item.id}","${item.name}","${item.phone}","${item.grade}","${item.inst}","${startM} ${startY} සිට ${endM} ${endY}","${item.status}"\n`;
+            });
+
+            let blob = new Blob(["\ufeff", csv], { type: 'text/csv;charset=utf-8;' });
+            let link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `Payment_Report_${selectedInst}_${selectedGrade}.csv`;
+            link.click();
+        }
+
+        window.renderTable = function() {
+            let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
+            let instEl = document.getElementById('filter-att-inst');
+            let gradeEl = document.getElementById('filter-att-grade');
+            if(!instEl || !gradeEl) return;
+
+            let inst = instEl.value;
+            let grade = gradeEl.value;
+
+            attendance.slice().reverse().filter(a => a.inst === inst && (grade === "සියල්ල" || a.grade === grade)).forEach(row => {
+                let actionBtns = '';
+                let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
+                
+                if(studentPhone) {
+                    let formattedPhone = studentPhone.startsWith('0') ? '94' + studentPhone.slice(1) : studentPhone;
+                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} අද දින (${row.date}) ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
+                    let encodedMsg = encodeURIComponent(rawMsg);
+                    let smsUrl = createSmsLink(studentPhone, rawMsg);
+
+                    actionBtns = `
+                        <div style="display:flex; gap:4px; justify-content:center;">
+                            <a href="https://wa.me/${formattedPhone}?text=${encodedMsg}" target="_blank" class="btn btn-whatsapp" style="padding:4px 6px; font-size:11px; text-decoration:none; margin:0; width:auto;">💬 WA</a>
+                            <a href="${smsUrl}" class="btn btn-sms" style="padding:4px 6px; font-size:11px; text-decoration:none; margin:0; width:auto;">📩 SMS</a>
+                        </div>
+                    `;
+                } else {
+                    actionBtns = `<small style="color:#94a3b8;">අංකයක් නැත</small>`;
+                }
+                tbody.innerHTML += `<tr><td>${row.name}</td><td>${row.time}</td><td>${actionBtns}</td></tr>`;
+            });
+        }
+
+        window.exportToExcel = function() {
+            if(attendance.length === 0) { alert("බාගත කිරීමට පැමිණීම් දත්ත නොමැත."); return; }
+            let csv = "ID,නම,පන්තිය,ආයතනය,දිනය,වේලාව\n";
+            attendance.forEach(a => {
+                csv += `"${a.id}","${a.name}","${a.grade}","${a.inst}","${a.date}","${a.time}"\n`;
+            });
+            let blob = new Blob(["\ufeff", csv], { type: 'text/csv;charset=utf-8;' });
+            let link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `Attendance_Report.csv`;
+            link.click();
+        }
+
+        window.showDailyReport = function() {
+            let today = new Date().toLocaleDateString();
+            let count = attendance.filter(a => a.date === today).length;
+            let box = document.getElementById('report-view-box');
+            box.style.display = 'block';
+            box.innerHTML = `🗓️ <b>අද දින (${today}):</b> මුළු පැමිණීම <b>${count}</b> කි.`;
+        }
+
+        window.showMonthlyReport = function() {
+            let currentMonth = new Date().getMonth();
+            let currentYear = new Date().getFullYear();
+            let count = attendance.filter(a => {
+                let d = new Date(a.date);
+                return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+            }).length;
+            let box = document.getElementById('report-view-box');
+            box.style.display = 'block';
+            box.innerHTML = `📅 <b>මෙම මාසයේ:</b> මුළු පැමිණීම් <b>${count}</b> කි.`;
+        }
+
+        window.toggleStudentList = function() {
+            showStudentListFlag = !showStudentListFlag;
+            let wrapper = document.getElementById('student-table-wrapper');
+            if(wrapper) wrapper.style.display = showStudentListFlag ? 'block' : 'none';
+            if(showStudentListFlag) renderStudentList();
+        }
+
+        window.renderStudentList = function() {
+            let wrapper = document.getElementById('student-table-wrapper');
+            if(!wrapper || wrapper.style.display === 'none') return;
+
+            let tbody = document.getElementById('student-list-table'); if(!tbody) return; tbody.innerHTML = '';
+            let instEl = document.getElementById('filter-manage-inst');
+            let gradeEl = document.getElementById('filter-manage-grade');
+            if(!instEl || !gradeEl) return;
+
+            let inst = instEl.value;
+            let grade = gradeEl.value;
+
+            let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            sortedIds.forEach(id => {
+                if(students[id].inst === inst && students[id].grade === grade) {
+                    let badge = students[id].cardType === 'Free' ? ' <span class="badge-free">Free</span>' : '';
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="font-size:12px;">${id}</td>
+                            <td style="text-align:left; padding-left:4px; font-size:12px;">${students[id].name}${badge}</td>
+                            <td>
+                                <div style="display:flex; gap:2px; justify-content:center;">
+                                    <button class="btn btn-success" style="padding: 2px 4px; width:auto; margin:0; font-size:11px;" title="QR බලන්න" onclick="viewStudentQR('${id}')">🔲</button>
+                                    <button class="btn btn-warning" style="padding: 2px 4px; width:auto; margin:0; font-size:11px;" title="වෙනස් කරන්න" onclick="editStudent('${id}')">✏️</button>
+                                    <button class="btn btn-danger" style="padding: 2px 4px; width:auto; margin:0; font-size:11px;" title="මකන්න" onclick="deleteStudent('${id}')">🗑️</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+        }
+
+        window.deleteStudent = async function(id) {
+            if(confirm(`මෙම ළමයා (ID: ${id}) පද්ධතියෙන් සහ ඩේටාබේස් එකෙන් සම්පූර්ණයෙන්ම ඉවත් කරන්නද?`)) {
+                delete students[id];
+                renderStudentList();
+                renderPaymentList();
+                await apiCall({ sheet: 'students', action: 'delete', id: id });
+                alert("ළමයා සාර්ථකව මකා දමන ලදී!");
+            }
+        }
+
+        window.promoteStudents = async function() {
+            let f = document.getElementById('promote-from').value;
+            let t = document.getElementById('promote-to').value;
+            if(confirm(`${f} සිට සියලුම ළමුන් ${t} වෙත උසස් කරනවාද?`)) {
+                for(let id of Object.keys(students)) {
+                    if(students[id].grade === f) {
+                        students[id].grade = t;
+                        let jsonStringPayments = JSON.stringify(students[id].payments || {});
+                        await apiCall({ sheet: 'students', action: 'update', id: id, row: [id, students[id].name, students[id].phone, students[id].grade, students[id].inst, jsonStringPayments, students[id].cardType || 'Normal'] });
+                    }
+                }
+                renderStudentList();
+                renderPaymentList();
+                alert("සාර්ථකව උසස් කරන ලදී!");
+            }
+        }
+
+        window.downloadQR = function() {
+            let id = document.getElementById('std-id').value.trim();
+            let name = document.getElementById('std-name').value.trim();
+            let qrImg = document.querySelector("#qrcode img");
+            let qrCanvasElem = document.querySelector("#qrcode canvas");
+
+            let canvas = document.getElementById("download-canvas");
+            let ctx = canvas.getContext("2d");
+
+            let scale = 4;
+            canvas.width = 600 * scale;
+            canvas.height = 700 * scale;
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, 600, 700);
+
+            function finishDownload() {
+                ctx.fillStyle = "#000000";
+                ctx.font = "bold 28px Arial, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(name, 600 / 2, 550);
+
+                ctx.font = "22px Arial, sans-serif";
+                ctx.fillStyle = "#444444";
+                ctx.fillText("ID: " + id, 600 / 2, 605);
+
+                let link = document.createElement('a');
+                link.download = `${id}_${name}.png`;
+                link.href = canvas.toDataURL("image/png", 1.0);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
             }
 
-            setLoading(true, markAsAbsent ? "Absent තොරතුරු Google Sheet එකට Save වෙමින්..." : "ලකුණු Google Sheet එකට Save වෙමින්...");
-            try {
-                await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "addMarks",
-                        stuId,
-                        exam,
-                        score: scoreValue,
-                        grade: gradeValue,
-                        isAbsent: scoreValue === "Absent"
-                    })
-                });
-
-                const newRecord = {
-                    stuId,
-                    exam,
-                    score: scoreValue,
-                    grade: gradeValue,
-                    isAbsent: scoreValue === "Absent"
+            if (qrImg && qrImg.src) {
+                let img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = function() {
+                    ctx.drawImage(img, (600 - 420) / 2, 60, 420, 420);
+                    finishDownload();
                 };
-
-                const existingIdx = marksData.findIndex(m => m.stuId === stuId && String(m.exam).toLowerCase() === exam.toLowerCase());
-                if (existingIdx >= 0) {
-                    marksData[existingIdx] = newRecord;
-                } else {
-                    marksData.push(newRecord);
-                }
-
-                renderTierSection();
-                clearExamInput();
-                alert(scoreValue === "Absent" ? `${exam} සඳහා Absent ලෙස Save විය!` : "ලකුණු සාර්ථකව Save විය!");
-
-                if(document.getElementById('viewStuSelect').value === stuId) {
-                    loadStudentDashboard();
-                }
-            } catch (error) {
-                console.error(error);
-                alert("Save කිරීමේදී දෝෂයක් ඇති විය!");
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        function startQRScanner() {
-            const container = document.getElementById('qrScannerContainer');
-            container.classList.remove('hidden');
-
-            if (!html5QrCode) {
-                html5QrCode = new Html5Qrcode("reader");
-            }
-
-            html5QrCode.start(
-                { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 200, height: 200 } },
-                (decodedText) => {
-                    openStudentProfileById(decodedText);
-                    stopQRScanner();
-                },
-                (errorMessage) => {}
-            ).catch(err => {
-                alert("කැමරාව Open කිරීමට නොහැකි විය. Permission ලබාදී ඇත්දැයි බලන්න.");
-                console.error(err);
-            });
-        }
-
-        function stopQRScanner() {
-            if (html5QrCode) {
-                html5QrCode.stop().then(() => {
-                    document.getElementById('qrScannerContainer').classList.add('hidden');
-                }).catch(err => console.error(err));
+                img.src = qrImg.src;
+            } else if (qrCanvasElem) {
+                ctx.drawImage(qrCanvasElem, (600 - 420) / 2, 60, 420, 420);
+                finishDownload();
             } else {
-                document.getElementById('qrScannerContainer').classList.add('hidden');
+                alert("පළමුව QR කේතය සාදාගන්න.");
             }
-        }
-
-        function searchByQR() {
-            const q = document.getElementById('qrInput').value.trim();
-            openStudentProfileById(q);
-        }
-
-        function openStudentProfileById(studentId) {
-            const stu = students.find(s => s.id === studentId);
-            if(stu) {
-                switchSection('dashboard');
-                document.getElementById('filterViewInst').value = stu.institute;
-                updateViewGradeDropdown();
-                document.getElementById('filterViewGrade').value = stu.grade;
-                filterStudentsForView();
-                document.getElementById('viewStuSelect').value = studentId;
-                loadStudentDashboard();
-                document.getElementById('reportArea').scrollIntoView({ behavior: 'smooth' });
-            } else {
-                alert(`ID: "${studentId}" සහිත ශිෂ්‍යයෙකු පද්ධතියේ හමු නොවීය!`);
-            }
-        }
-
-        function getClassAverage(examName, institute, grade) {
-            const targetStudentIds = students.filter(s => s.institute === institute && s.grade === grade).map(s => s.id);
-            const examScores = marksData
-                .filter(m => m.exam === examName && targetStudentIds.includes(m.stuId))
-                .map(m => getValidNumericScore(m))
-                .filter(v => v !== null);
-            
-            if(examScores.length === 0) return "-";
-            const sum = examScores.reduce((a, b) => a + b, 0);
-            return (sum / examScores.length).toFixed(1);
-        }
-
-        function loadStudentDashboard() {
-            const stuId = document.getElementById('viewStuSelect').value;
-            const stu = students.find(s => s.id === stuId);
-
-            if(!stu) return;
-
-            document.getElementById('dispStuName').innerText = stu.name;
-            document.getElementById('dispStuDetails').innerText = `Institute: ${stu.institute} | Class: ${stu.grade} | ID: ${stu.id}`;
-
-            const studentMarks = marksData.filter(m => m.stuId === stuId);
-
-            const tbody = document.getElementById('marksTableBody');
-            tbody.innerHTML = '';
-
-            if(studentMarks.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-slate-400">තවම දත්ත ඇතුළත් කර නැත.</td></tr>';
-                document.getElementById('gradeBadge').innerText = 'Grade: N/A';
-                document.getElementById('alertBox').classList.add('hidden');
-                if(lineChartInstance) lineChartInstance.destroy();
-                if(barChartInstance) barChartInstance.destroy();
-                return;
-            }
-
-            const validScoresList = studentMarks
-                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
-                .filter(m => m.numScore !== null);
-
-            const recentFails = validScoresList.slice(-2).filter(m => m.numScore < 40).length;
-            if(recentFails >= 2) {
-                document.getElementById('alertBox').classList.remove('hidden');
-            } else {
-                document.getElementById('alertBox').classList.add('hidden');
-            }
-
-            if (validScoresList.length > 0) {
-                const totalScore = validScoresList.reduce((acc, curr) => acc + curr.numScore, 0);
-                const avgScore = totalScore / validScoresList.length;
-                document.getElementById('gradeBadge').innerText = `Overall Grade: ${calculateGrade(avgScore)} (${avgScore.toFixed(1)}% | ${validScoresList.length} Tests)`;
-            } else {
-                document.getElementById('gradeBadge').innerText = 'Overall Grade: Absent / N/A';
-            }
-
-            const exams = [];
-            const scores = [];
-            const classAverages = [];
-
-            studentMarks.forEach(m => {
-                const classAvg = getClassAverage(m.exam, stu.institute, stu.grade);
-                const fullLabel = getLessonDisplayName(stu.grade, m.exam);
-                const absent = isAbsentRecord(m);
-                const validNum = getValidNumericScore(m);
-
-                exams.push(fullLabel);
-                scores.push(validNum !== null ? validNum : null);
-                classAverages.push(classAvg !== "-" ? Number(classAvg) : null);
-
-                if (absent) {
-                    tbody.innerHTML += `
-                        <tr class="border-b border-slate-100 bg-amber-50/50 hover:bg-amber-50">
-                            <td class="p-3 border border-slate-200 font-medium">${fullLabel}</td>
-                            <td class="p-3 border border-slate-200"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-bold">Absent</span></td>
-                            <td class="p-3 border border-slate-200 text-slate-500 font-semibold">-</td>
-                            <td class="p-3 border border-slate-200 text-slate-500">${classAvg}</td>
-                        </tr>
-                    `;
-                } else {
-                    const displayScore = validNum !== null ? validNum : "-";
-                    const displayGrade = validNum !== null ? calculateGrade(validNum) : "-";
-                    tbody.innerHTML += `
-                        <tr class="border-b border-slate-100 hover:bg-blue-50/30">
-                            <td class="p-3 border border-slate-200 font-medium">${fullLabel}</td>
-                            <td class="p-3 border border-slate-200">${displayScore}</td>
-                            <td class="p-3 border border-slate-200 font-bold ${validNum !== null && validNum < 40 ? 'text-rose-600' : 'text-emerald-600'}">${displayGrade}</td>
-                            <td class="p-3 border border-slate-200 text-slate-600">${classAvg}</td>
-                        </tr>
-                    `;
-                }
-            });
-
-            renderCharts(exams, scores, classAverages);
-        }
-
-        function renderCharts(labels, studentScores, classAvgScores) {
-            if(lineChartInstance) lineChartInstance.destroy();
-            if(barChartInstance) barChartInstance.destroy();
-
-            const ctx1 = document.getElementById('lineChart').getContext('2d');
-            lineChartInstance = new Chart(ctx1, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Student Score',
-                        data: studentScores,
-                        borderColor: '#2563eb',
-                        backgroundColor: 'rgba(37, 99, 235, 0.14)',
-                        spanGaps: false,
-                        fill: true,
-                        tension: 0.3
-                    }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { y: { min: 0, max: 100 } }, plugins: { legend: { display: false } } }
-            });
-
-            const ctx2 = document.getElementById('barChart').getContext('2d');
-            barChartInstance = new Chart(ctx2, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        { label: 'Student', data: studentScores, backgroundColor: '#2563eb' },
-                        { label: 'Class Avg', data: classAvgScores, backgroundColor: '#94a3b8' }
-                    ]
-                },
-                options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { y: { min: 0, max: 100 } } }
-            });
-        }
-
-        function downloadPDF() {
-            const stuId = document.getElementById('viewStuSelect').value;
-            const stu = students.find(s => s.id === stuId);
-            if (!stu) return alert("කරුණාකර මුලින්ම ශිෂ්‍යයෙකු තෝරන්න!");
-
-            const studentMarks = marksData.filter(m => m.stuId === stuId);
-            const validScoresList = studentMarks
-                .map(m => ({ ...m, numScore: getValidNumericScore(m) }))
-                .filter(m => m.numScore !== null);
-
-            const avgScore = validScoresList.length
-                ? (validScoresList.reduce((acc, curr) => acc + curr.numScore, 0) / validScoresList.length).toFixed(1)
-                : null;
-            const overallGrade = avgScore !== null ? calculateGrade(Number(avgScore)) : "Absent / N/A";
-            const badgeText = avgScore !== null ? `Overall: ${overallGrade} (${avgScore}%)` : `Overall: ${overallGrade}`;
-
-            const lineCanvas = document.getElementById('lineChart');
-            const barCanvas = document.getElementById('barChart');
-            const lineImg = lineCanvas && validScoresList.length ? `<img src="${lineCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
-            const barImg = barCanvas && validScoresList.length ? `<img src="${barCanvas.toDataURL('image/png')}" style="width:100%;height:190px;object-fit:contain;border:1px solid #e2e8f0;border-radius:8px;padding:4px;">` : "";
-
-            const rowsHtml = studentMarks.length
-                ? studentMarks.map(m => {
-                    const classAvg = getClassAverage(m.exam, stu.institute, stu.grade);
-                    const fullLabel = getLessonDisplayName(stu.grade, m.exam);
-                    const absent = isAbsentRecord(m);
-                    const validNum = getValidNumericScore(m);
-
-                    if (absent) {
-                        return `
-                            <tr style="background:#fffbeb;">
-                                <td style="border:1px solid #cbd5e1;padding:7px 10px;">${fullLabel}</td>
-                                <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:#b45309;">Absent</td>
-                                <td style="border:1px solid #cbd5e1;padding:7px 10px;color:#64748b;">-</td>
-                                <td style="border:1px solid #cbd5e1;padding:7px 10px;">${classAvg}</td>
-                            </tr>`;
-                    }
-
-                    const displayScore = validNum !== null ? validNum : "-";
-                    const displayGrade = validNum !== null ? calculateGrade(validNum) : "-";
-                    const gradeColor = validNum !== null && validNum < 40 ? "#dc2626" : "#16a34a";
-
-                    return `
-                        <tr>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;">${fullLabel}</td>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:600;">${displayScore}</td>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;font-weight:700;color:${gradeColor};">${displayGrade}</td>
-                            <td style="border:1px solid #cbd5e1;padding:7px 10px;">${classAvg}</td>
-                        </tr>`;
-                }).join("")
-                : `<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">තවම දත්ත ඇතුළත් කර නැත.</td></tr>`;
-
-            document.getElementById('printModalContent').innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
-                    <div>
-                        <h2 style="font-size:22px;font-weight:800;margin:0;">${stu.name}</h2>
-                        <p style="font-size:13px;color:#475569;margin:4px 0 0;">ආයතනය: ${stu.institute} | ශ්‍රේණිය: ${stu.grade} | ID: ${stu.id}</p>
-                    </div>
-                    <div style="background:#dbeafe;border:1px solid #93c5fd;color:#1e3a8a;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;">
-                        ${badgeText}
-                    </div>
-                </div>
-
-                ${(lineImg || barImg) ? `
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;">
-                    <div>
-                        <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">ලකුණු ඉදිරියට යාම (Trend)</div>
-                        ${lineImg}
-                    </div>
-                    <div>
-                        <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">Student Score vs Class Average</div>
-                        ${barImg}
-                    </div>
-                </div>` : ""}
-
-                <div>
-                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">පරීක්ෂණ ලකුණු සටහන</div>
-                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
-                        <thead>
-                            <tr style="background:#f1f5f9;">
-                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">පාඩම / විභාගය</th>
-                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">ලකුණ</th>
-                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">Grade</th>
-                                <th style="border:1px solid #cbd5e1;padding:7px 10px;text-align:left;">පන්තියේ සාමාන්‍යය</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
-                </div>
-            `;
-
-            document.getElementById('reportModal').classList.remove('hidden');
         }
     </script>
 </body>
