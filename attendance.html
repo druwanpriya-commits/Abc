@@ -1374,6 +1374,11 @@
                 isSameDay(a.date, todayStr)
             );
 
+            let lastRec = attendance.length > 0 ? attendance[attendance.length - 1] : null;
+            let debugInfo = lastRec
+                ? `Rows: ${attendance.length} | Last: d="${lastRec.date}" inst="${lastRec.inst}" g="${lastRec.grade}" | Today: "${todayStr}"`
+                : `Rows: 0 | Today: "${todayStr}"`;
+
             let countBadge = document.getElementById('today-att-count');
             if(countBadge) countBadge.innerText = todayRows.length;
 
@@ -1383,7 +1388,7 @@
             let tbody = document.getElementById('attendance-table'); if(!tbody) return; tbody.innerHTML = '';
 
             if (todayRows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px;">අද දිනට පැමිණීම් සටහන් වී නැත.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8; padding:12px; white-space:normal;">අද දිනට පැමිණීම් සටහන් වී නැත.<br><small style="color:#64748b; font-size:10px;">${debugInfo}</small></td></tr>`;
                 return;
             }
 
