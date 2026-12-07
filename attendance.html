@@ -304,6 +304,27 @@
             </div>
         </div>
 
+        <div class="container" style="border: 1px solid var(--accent);">
+            <h3 style="margin-top:0;">📦 පැමිණීම් දත්ත Archive කිරීම (Backup & Clean)</h3>
+            <p style="font-size: 12px; color: #cbd5e1; margin-top: 0;">තෝරාගත් මාසය දක්වා පැමිණීම් <b>attendance_archive</b> ෂීට් එකට Backup කර main sheet එකෙන් ඉවත් කරයි.</p>
+            <div class="filter-grid">
+                <div>
+                    <label style="font-size:12px;">වර්ෂය:</label>
+                    <select id="archive-year">
+                        <option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option>
+                        <option value="2027">2027</option><option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:12px;">මාසය දක්වා:</label>
+                    <select id="archive-month">
+                        <option value="ජනවාරි">ජනවාරි</option><option value="පෙබරවාරි">පෙබරවාරි</option><option value="මාර්තු">මාර්තු</option><option value="අප්‍රේල්">අප්‍රේල්</option><option value="මැයි">මැයි</option><option value="ජූනි">ජූනි</option><option value="ජූලි">ජූලි</option><option value="අගෝස්තු">අගෝස්තු</option><option value="සැප්තැම්බර්">සැප්තැම්බර්</option><option value="ඔක්තෝබර්">ඔක්තෝබර්</option><option value="නොවැම්බර්">නොවැම්බර්</option><option value="දෙසැම්බර්">දෙසැම්බර්</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn btn-success" onclick="archiveAttendanceMonth()">📦 එක Touch එකෙන් Archive කරන්න</button>
+        </div>
+
         <div class="container">
             <h3 style="margin-top:0;">🎓 පන්ති උසස් කිරීම (Promotion)</h3>
             <label>සිට:</label>
@@ -424,6 +445,66 @@
                        dA.getDate() === dB.getDate();
             }
             return false;
+        }
+
+        window.archiveAttendanceMonth = async function() {
+            let ayEl = document.getElementById('archive-year');
+            let amEl = document.getElementById('archive-month');
+            if (!ayEl || !amEl) return;
+
+            let targetYear = parseInt(ayEl.value, 10);
+            let targetMonthName = amEl.value;
+            let targetMonthIdx = monthNamesSinhala.indexOf(targetMonthName);
+            if (isNaN(targetYear) || targetMonthIdx < 0) return;
+
+            let matchingCount = attendance.filter(a => {
+                let d = parseAnyDate(a.date);
+                if (!d) return false;
+                let dy = d.getFullYear();
+                let dm = d.getMonth();
+                return dy < targetYear || (dy === targetYear && dm <= targetMonthIdx);
+            }).length;
+
+            if (matchingCount === 0) {
+                alert(`${targetYear} ${targetMonthName} දක්වා Archive කිරීමට පැමිණීම් rows හමු නොවීය.`);
+                return;
+            }
+
+            if (!confirm(`${targetYear} ${targetMonthName} දක්වා පැමිණීම් rows ${matchingCount} ක් "attendance_archive" ෂීට් එකට Backup කර main "attendance" ෂීට් එකෙන් ඉවත් කරන්නද?`)) {
+                return;
+            }
+
+            let overlay = document.getElementById('loading-overlay');
+            if (overlay) {
+                overlay.innerText = "දත්ත Archive කරමින් පවතී... ස්වල්ප මොහොතක් රැඳී සිටින්න";
+                overlay.style.display = 'flex';
+            }
+
+            await apiCall({
+                sheet: 'attendance',
+                action: 'archive',
+                archiveSheet: 'attendance_archive',
+                year: targetYear,
+                monthIndex: targetMonthIdx
+            });
+
+            attendance = attendance.filter(a => {
+                let d = parseAnyDate(a.date);
+                if (!d) return true;
+                let dy = d.getFullYear();
+                let dm = d.getMonth();
+                return !(dy < targetYear || (dy === targetYear && dm <= targetMonthIdx));
+            });
+
+            renderTable();
+            renderPaymentList();
+
+            if (overlay) {
+                overlay.innerText = "දත්ත සමග සම්බන්ධ වෙමින් පවතී... ස්වල්ප මොහොතක් රැඳී සිටින්න";
+                overlay.style.display = 'none';
+            }
+
+            alert(`✅ rows ${matchingCount} ක් "attendance_archive" ෂීට් එකට Backup කර main sheet එක clean කරන ලදී!`);
         }
 
         function getStudentMonthAttendance(studentId, yearStr, monthNameSinhala) {
@@ -616,10 +697,14 @@
             let mEl = document.getElementById('pay-filter-month');
             let syEl = document.getElementById('start-year');
             let smEl = document.getElementById('start-month');
+            let ayEl = document.getElementById('archive-year');
+            let amEl = document.getElementById('archive-month');
             if(yEl) yEl.value = currentYearVal;
             if(mEl) mEl.value = currentMonthVal;
             if(syEl) syEl.value = currentYearVal;
             if(smEl) smEl.value = currentMonthVal;
+            if(ayEl) ayEl.value = currentYearVal;
+            if(amEl) amEl.value = currentMonthVal;
 
             loadFeeInputsFromStorage();
 
@@ -987,7 +1072,6 @@
                 return;
             }
 
-            // Collect unique class/attendance dates in the selected month
             let sessionMap = new Map();
             attendance.forEach(a => {
                 let aInst = String(a.inst || (students[a.id] ? students[a.id].inst : '') || '').trim();
@@ -1010,7 +1094,6 @@
                 return;
             }
 
-            // Build lookup: studentId -> Set(dayKey)
             let attLookup = new Map();
             classStudentIds.forEach(id => attLookup.set(String(id).trim(), new Set()));
 
