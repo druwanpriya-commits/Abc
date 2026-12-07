@@ -26,6 +26,7 @@
         .btn-whatsapp { background-color: #25d366; color: white; }
         .btn-sms { background-color: #3b82f6; color: white; }
         .btn-pdf { background-color: #8b5cf6; color: white; }
+        .btn-grid-pdf { background-color: #0d9488; color: white; }
         
         input, select { width: 100%; padding: 10px; margin: 5px 0 10px 0; border-radius: 6px; border: 1px solid #475569; background: #334155; color: white; box-sizing: border-box; }
         .table-responsive { width: 100%; margin-top: 10px; }
@@ -111,10 +112,11 @@
             </div>
 
             <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව වසන්න / පෙන්වන්න</button>
-            <div class="filter-grid" style="margin-bottom:10px;">
-                <button class="btn btn-pdf" style="margin-top:8px;" onclick="exportDailyAttendancePDF()">📄 පැමිණීම් PDF</button>
+            <div class="filter-grid" style="margin-bottom:6px;">
+                <button class="btn btn-pdf" style="margin-top:8px;" onclick="exportDailyAttendancePDF()">📄 දෛනික PDF</button>
                 <button class="btn btn-success" style="margin-top:8px;" onclick="exportToExcel()">📥 වාර්තාව (.CSV)</button>
             </div>
+            <button class="btn btn-grid-pdf" style="margin-top:0; margin-bottom:10px;" onclick="exportMonthlyBinaryGridPDF()">📊 මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
 
             <div id="attendance-table-wrapper" style="display: block;">
                 <div class="table-responsive">
@@ -211,6 +213,7 @@
                 <button class="btn btn-pdf" style="margin-top:0;" onclick="exportClassMonthlyPDF()">📄 PDF වාර්තාව</button>
                 <button class="btn btn-success" style="margin-top:0;" onclick="exportPaymentsToExcel()">📥 වාර්තාව (.CSV)</button>
             </div>
+            <button class="btn btn-grid-pdf" style="margin-top:6px;" onclick="exportMonthlyBinaryGridPDF()">📊 මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
 
             <div id="payment-table-wrapper" style="display: block; margin-top: 10px;">
                 <input type="text" id="pay-search-input" placeholder="🔍 ළමයාගේ නම හෝ ID එක..." onkeyup="renderPaymentList()">
@@ -334,6 +337,28 @@
             return `${y}-${m}-${day}`;
         }
 
+        function formatTimeDisplay(timeInput) {
+            if (!timeInput) return '';
+            let str = String(timeInput).trim();
+            if (!str) return '';
+
+            if (str.includes('T')) {
+                let d = new Date(str);
+                if (!isNaN(d.getTime())) {
+                    let hh = String(d.getHours()).padStart(2, '0');
+                    let mm = String(d.getMinutes()).padStart(2, '0');
+                    return `${hh}:${mm}`;
+                }
+            }
+
+            let hm = str.match(/^(\d{1,2}):(\d{2})/);
+            if (hm) {
+                return `${String(parseInt(hm[1], 10)).padStart(2, '0')}:${hm[2]}`;
+            }
+
+            return str;
+        }
+
         function getSelectedAttendanceDate() {
             let el = document.getElementById('filter-att-date');
             if (el && el.value) {
@@ -355,8 +380,6 @@
             let str = String(dateInput).trim();
             if (!str) return null;
 
-            // 1. ISO timestamp (e.g. "2026-07-11T18:30:00.000Z" or "2026-12-06T18:30:00.000Z")
-            // Convert to local (+05:30) date first
             if (str.includes('T')) {
                 let parsedIso = new Date(str);
                 if (!isNaN(parsedIso.getTime())) {
@@ -364,7 +387,6 @@
                 }
             }
 
-            // 2. Pure YYYY-MM-DD (e.g. "2026-12-07")
             let ymdMatch = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
             if (ymdMatch) {
                 let y = parseInt(ymdMatch[1], 10);
@@ -373,8 +395,6 @@
                 return new Date(y, m, d);
             }
 
-            // 3. Slash/Dash date: if first part <= 12 and second part > 12 (e.g. "07/12/2026" stored as MM/DD/YYYY in Sheets),
-            // treat as MM/DD/YYYY; otherwise DD/MM/YYYY
             let slashMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
             if (slashMatch) {
                 let p1 = parseInt(slashMatch[1], 10);
@@ -416,14 +436,15 @@
                 if (String(a.id).trim() !== String(studentId).trim()) return;
                 let d = parseAnyDate(a.date);
                 if (d && d.getFullYear() === targetY && d.getMonth() === mIdx) {
-                    let dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+                    let dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                     let formattedDate = d.toLocaleDateString();
+                    let cleanTime = formatTimeDisplay(a.time);
                     if (!uniqueByDay.has(dayKey)) {
-                        uniqueByDay.set(dayKey, { date: formattedDate, time: a.time || '' });
+                        uniqueByDay.set(dayKey, { date: formattedDate, time: cleanTime, timestamp: d.getTime() });
                     }
                 }
             });
-            return Array.from(uniqueByDay.values());
+            return Array.from(uniqueByDay.values()).sort((x, y) => x.timestamp - y.timestamp);
         }
 
         window.toggleStudentAttDetail = function(studentId) {
@@ -653,7 +674,7 @@
                         id: rawId,
                         name: a.name || (rawId && students[rawId] ? students[rawId].name : ''),
                         phone: a.phone || (rawId && students[rawId] ? students[rawId].phone : ''),
-                        time: a.time || '',
+                        time: formatTimeDisplay(a.time || ''),
                         date: a.date || a.attendance || '',
                         grade: rawGrade,
                         inst: rawInst
@@ -940,6 +961,150 @@
             return { count: unpaidCount, amount: unpaidCount * defaultFee };
         }
 
+        window.exportMonthlyBinaryGridPDF = function() {
+            let isPayTabActive = document.getElementById('pane-pay') && document.getElementById('pane-pay').classList.contains('active');
+            let inst = isPayTabActive
+                ? String(document.getElementById('pay-filter-inst').value || '').trim()
+                : String(document.getElementById('filter-att-inst').value || '').trim();
+            let grade = isPayTabActive
+                ? String(document.getElementById('pay-filter-grade').value || '').trim()
+                : String(document.getElementById('filter-att-grade').value || '').trim();
+            if (!grade || grade === "සියල්ල") {
+                grade = document.getElementById('pay-filter-grade').value || "6 වසර";
+            }
+
+            let targetY = parseInt(document.getElementById('pay-filter-year').value || currentYearVal, 10);
+            let targetMName = document.getElementById('pay-filter-month').value || currentMonthVal;
+            let mIdx = monthNamesSinhala.indexOf(targetMName);
+            if (mIdx < 0) mIdx = new Date().getMonth();
+
+            let classStudentIds = Object.keys(students)
+                .filter(id => String(students[id].inst || '').trim() === inst && String(students[id].grade || '').trim() === grade)
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            if (classStudentIds.length === 0) {
+                alert(`${inst} — ${grade} සඳහා ළමුන්ගේ දත්ත හමු නොවීය.`);
+                return;
+            }
+
+            // Collect unique class/attendance dates in the selected month
+            let sessionMap = new Map();
+            attendance.forEach(a => {
+                let aInst = String(a.inst || (students[a.id] ? students[a.id].inst : '') || '').trim();
+                let aGrade = String(a.grade || (students[a.id] ? students[a.id].grade : '') || '').trim();
+                if (aInst !== inst || aGrade !== grade) return;
+
+                let d = parseAnyDate(a.date);
+                if (d && d.getFullYear() === targetY && d.getMonth() === mIdx) {
+                    let dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    let shortLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+                    if (!sessionMap.has(dayKey)) {
+                        sessionMap.set(dayKey, { key: dayKey, label: shortLabel, ts: d.getTime() });
+                    }
+                }
+            });
+
+            let sessions = Array.from(sessionMap.values()).sort((x, y) => x.ts - y.ts);
+            if (sessions.length === 0) {
+                alert(`${targetY} ${targetMName} මාසයේ ${inst} (${grade}) සඳහා පැමිණීම් දින සටහන් වී නැත.`);
+                return;
+            }
+
+            // Build lookup: studentId -> Set(dayKey)
+            let attLookup = new Map();
+            classStudentIds.forEach(id => attLookup.set(String(id).trim(), new Set()));
+
+            attendance.forEach(a => {
+                let sid = String(a.id || '').trim();
+                if (!attLookup.has(sid)) return;
+                let d = parseAnyDate(a.date);
+                if (d && d.getFullYear() === targetY && d.getMonth() === mIdx) {
+                    let dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    attLookup.get(sid).add(dayKey);
+                }
+            });
+
+            let sessionHeadersHtml = sessions.map(s => `<th style="width:42px;">${s.label}</th>`).join('');
+            let rowsHtml = '';
+
+            classStudentIds.forEach((id, idx) => {
+                let s = students[id];
+                let setForStd = attLookup.get(String(id).trim()) || new Set();
+                let presentTotal = 0;
+                let cellsHtml = sessions.map(sess => {
+                    let isPresent = setForStd.has(sess.key) ? 1 : 0;
+                    presentTotal += isPresent;
+                    let bg = isPresent === 1 ? '#dcfce7' : '#fef2f2';
+                    let color = isPresent === 1 ? '#166534' : '#991b1b';
+                    return `<td style="text-align:center; font-weight:bold; background:${bg}; color:${color};">${isPresent}</td>`;
+                }).join('');
+
+                rowsHtml += `
+                    <tr>
+                        <td style="text-align:center;">${idx + 1}</td>
+                        <td style="text-align:center;">${id}</td>
+                        <td style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><b>${s.name}</b></td>
+                        ${cellsHtml}
+                        <td style="text-align:center; font-weight:bold; background:#f1f5f9;">${presentTotal}/${sessions.length}</td>
+                    </tr>
+                `;
+            });
+
+            let printWin = window.open('', '_blank');
+            if (!printWin) {
+                alert("කරුණාකර Browser එකේ Pop-up Blocker එක Allow කරන්න.");
+                return;
+            }
+
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="si">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>මාසික පැමිණීම් (1/0) - ${inst} - ${grade} (${targetMName} ${targetY})</title>
+                    <style>
+                        @page { size: A4 landscape; margin: 8mm; }
+                        body { font-family: 'Segoe UI', Tahoma, sans-serif; color: #0f172a; margin: 0; font-size: 10px; }
+                        .top-bar { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid #0284c7; padding-bottom: 4px; margin-bottom: 6px; }
+                        .top-bar h2 { margin: 0; font-size: 13px; }
+                        .meta { font-size: 10px; color: #334155; }
+                        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+                        th, td { border: 1px solid #64748b; padding: 2px 3px; line-height: 1.25; }
+                        th { background: #e2e8f0; text-align: center; font-size: 9.5px; }
+                        .note { margin-top: 4px; font-size: 9px; color: #475569; }
+                    </style>
+                </head>
+                <body>
+                    <div class="top-bar">
+                        <h2>හිතන අයගේ ගණන් පන්තිය — මාසික පැමිණීම් වාර්තාව (1 = පැමිණි, 0 = නොපැමිණි)</h2>
+                        <div class="meta"><b>ආයතනය:</b> ${inst} | <b>පන්තිය:</b> ${grade} | <b>මාසය:</b> ${targetY} ${targetMName} | <b>ළමුන්:</b> ${classStudentIds.length}</div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:24px;">#</th>
+                                <th style="width:42px;">ID</th>
+                                <th style="width:140px; text-align:left;">නම</th>
+                                ${sessionHeadersHtml}
+                                <th style="width:44px;">එකතුව</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                    <div class="note">තනි කොළේකට ගැනීමට Print dialog එකේ Landscape සහ Fit to page / Scale 100% (හෝ Fit to 1 page) තෝරන්න.</div>
+                    <script>
+                        window.onload = function() {
+                            setTimeout(function() { window.print(); }, 200);
+                        };
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWin.document.close();
+        }
+
         window.exportDailyAttendancePDF = function() {
             let instEl = document.getElementById('filter-att-inst');
             let gradeEl = document.getElementById('filter-att-grade');
@@ -967,7 +1132,7 @@
                         <td style="text-align:center;">${row.id || '-'}</td>
                         <td><b>${row.name}</b></td>
                         <td style="text-align:center;">${row.grade || '-'}</td>
-                        <td style="text-align:center;">${row.time || '-'}</td>
+                        <td style="text-align:center;">${formatTimeDisplay(row.time) || '-'}</td>
                     </tr>
                 `;
             });
@@ -1465,13 +1630,14 @@
                 let actionBtns = '';
                 let studentPhone = row.phone || (students[row.id] ? students[row.id].phone : '');
                 let displayDate = (parseAnyDate(row.date) || new Date()).toLocaleDateString();
+                let displayTime = formatTimeDisplay(row.time);
                 let safeId = String(row.id || '').replace(/'/g, "\\'");
                 let safeDate = String(row.date || '').replace(/'/g, "\\'");
                 let safeName = String(row.name || '').replace(/'/g, "\\'");
                 let delBtn = `<button class="btn btn-danger" style="padding:4px 6px; font-size:11px; margin:0; width:auto;" title="ඉවත් කරන්න" onclick="removeAttendanceRecord('${safeId}', '${safeDate}', '${safeName}')">🗑️</button>`;
                 
                 if(studentPhone) {
-                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${displayDate} දින ${row.time} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
+                    let rawMsg = `පන්ති පැමිණීම් දැනුම්දීමයි: ඔබගේ දරුවා වන ${row.name} ${displayDate} දින ${displayTime} ට පන්තියට පැමිණියේය. - හිතන අයගේ ගණන් පන්තිය`;
                     let smsUrl = createSmsLink(studentPhone, rawMsg);
                     let waUrl = createWhatsAppLink(studentPhone, rawMsg);
 
@@ -1485,7 +1651,7 @@
                 } else {
                     actionBtns = `<div style="display:flex; gap:4px; justify-content:center; align-items:center;"><small style="color:#94a3b8;">අංකයක් නැත</small>${delBtn}</div>`;
                 }
-                tbody.innerHTML += `<tr><td>${row.name}</td><td>${row.time}</td><td>${actionBtns}</td></tr>`;
+                tbody.innerHTML += `<tr><td>${row.name}</td><td>${displayTime}</td><td>${actionBtns}</td></tr>`;
             });
         }
 
@@ -1493,7 +1659,7 @@
             if(attendance.length === 0) { alert("බාගත කිරීමට පැමිණීම් දත්ත නොමැත."); return; }
             let csv = "ID,නම,පන්තිය,ආයතනය,දිනය,වේලාව\n";
             attendance.forEach(a => {
-                csv += `"${a.id}","${a.name}","${a.grade}","${a.inst}","${a.date}","${a.time}"\n`;
+                csv += `"${a.id}","${a.name}","${a.grade}","${a.inst}","${a.date}","${formatTimeDisplay(a.time)}"\n`;
             });
             let blob = new Blob(["\ufeff", csv], { type: 'text/csv;charset=utf-8;' });
             let link = document.createElement("a");
