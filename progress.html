@@ -54,8 +54,8 @@
     <!-- Dedicated Single-Copy Print Area -->
     <div id="printOnlyArea"></div>
 
-    <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white">
+    <!-- Loading Overlay (Only used during manual Save/Refresh when requested) -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white">
         <div class="w-12 h-12 border-4 border-sky-400 border-t-transparent rounded-full animate-spin mb-3"></div>
         <p id="loadingText" class="font-semibold text-sm">Google Sheet සමඟ දත්ත සම්බන්ධ වෙමින් පවතී...</p>
     </div>
@@ -83,9 +83,12 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap justify-between items-center gap-4">
             <div>
                 <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight">ආයතන ශිෂ්‍ය ප්‍රගති පාලන පද්ධතිය</h1>
-                <p class="text-sky-200 text-xs sm:text-sm font-medium">Cloud Connected Student Progress & Analytics</p>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <p class="text-sky-200 text-xs sm:text-sm font-medium">Cloud Connected Student Progress & Analytics</p>
+                    <span id="syncStatusBadge" class="text-[11px] bg-white/15 text-sky-100 px-2 py-0.5 rounded-full">⚡ Ready</span>
+                </div>
             </div>
-            <button onclick="fetchDataFromSheet()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-md flex items-center gap-2 transition cursor-pointer">
+            <button onclick="fetchDataFromSheet(true)" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-extrabold shadow-md flex items-center gap-2 transition cursor-pointer">
                 🔄 Refresh Data
             </button>
         </div>
@@ -408,6 +411,7 @@
     <script>
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzcpg2fneD4ws1IMO6swDHNhHca5a5FVpfuHSEhn5A2esoEOzFef3E7hdKnueaTzRYG/exec";
         const LESSON_STORAGE_KEY = "student_progress_grade_lessons_v1";
+        const DATA_CACHE_KEY = "student_progress_cloud_cache_v1";
 
         let students = [];
         let marksData = [];
@@ -420,9 +424,43 @@
         let html5QrCode = null;
 
         window.onload = function() {
+            const hadCache = loadCachedCloudData();
             renderLessonBankList();
-            fetchDataFromSheet();
+            refreshAllDropdowns();
+            refreshLessonDropdownForSelectedStudent();
+            renderTierSection();
+
+            // Open immediately without blocking screen; sync fresh data in background
+            fetchDataFromSheet(!hadCache);
         };
+
+        function setSyncBadge(text) {
+            const el = document.getElementById("syncStatusBadge");
+            if (el) el.innerText = text;
+        }
+
+        function saveCachedCloudData() {
+            try {
+                localStorage.setItem(DATA_CACHE_KEY, JSON.stringify({
+                    students: students,
+                    marksData: marksData,
+                    savedAt: Date.now()
+                }));
+            } catch (e) {}
+        }
+
+        function loadCachedCloudData() {
+            try {
+                const raw = localStorage.getItem(DATA_CACHE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed.students)) students = parsed.students;
+                if (Array.isArray(parsed.marksData)) marksData = parsed.marksData;
+                return students.length > 0 || marksData.length > 0;
+            } catch (e) {
+                return false;
+            }
+        }
 
         function isAbsentRecord(m) {
             if (!m) return false;
@@ -760,8 +798,11 @@
             return normalized;
         }
 
-        async function fetchDataFromSheet() {
-            setLoading(true, "Google Sheet වෙතින් දත්ත ලබාගනිමින්...");
+        async function fetchDataFromSheet(showBlockingOverlay = false) {
+            if (showBlockingOverlay) {
+                setLoading(true, "Google Sheet වෙතින් දත්ත ලබාගනිමින්...");
+            }
+            setSyncBadge("🔄 Syncing...");
             try {
                 const response = await fetch(SCRIPT_URL);
                 const data = await response.json();
@@ -781,6 +822,7 @@
                     applySheetLessons(data.lessons);
                 }
 
+                saveCachedCloudData();
                 renderLessonBankList();
                 refreshAllDropdowns();
                 refreshLessonDropdownForSelectedStudent();
@@ -788,11 +830,17 @@
                 if (document.getElementById('viewStuSelect').value) {
                     loadStudentDashboard();
                 }
+                setSyncBadge("✅ Synced");
             } catch (error) {
                 console.error("Error fetching data:", error);
-                alert("Google Sheet වෙතින් දත්ත ලබාගැනීමේදී දෝෂයක් ඇති විය! " + (error.message || ""));
+                setSyncBadge("⚠️ Offline Cache");
+                if (showBlockingOverlay) {
+                    alert("Google Sheet වෙතින් දත්ත ලබාගැනීමේදී දෝෂයක් ඇති විය! " + (error.message || ""));
+                }
             } finally {
-                setLoading(false);
+                if (showBlockingOverlay) {
+                    setLoading(false);
+                }
             }
         }
 
@@ -1057,6 +1105,7 @@
                 });
 
                 students.push({ id, name, grade, institute });
+                saveCachedCloudData();
                 refreshAllDropdowns();
                 renderTierSection();
 
@@ -1166,6 +1215,7 @@
                     marksData.push(newRecord);
                 }
 
+                saveCachedCloudData();
                 renderTierSection();
                 clearExamInput();
                 alert(scoreValue === "Absent" ? `${exam} සඳහා Absent ලෙස Save විය!` : "ලකුණු සාර්ථකව Save විය!");
