@@ -50,7 +50,11 @@
             align-items: center; z-index: 9999; color: white; font-size: 16px; 
             font-weight: bold; text-align: center; padding: 20px; box-sizing: border-box;
         }
-        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+        .filter-grid > div { display: flex; flex-direction: column; justify-content: flex-end; }
+        .filter-grid > div > label { margin-bottom: 4px; line-height: 1.25; }
+        .filter-grid > div > select,
+        .filter-grid > div > input { margin: 0; }
         
         .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; margin-bottom: 10px; }
         .dash-card { background: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid #334155; text-align: center; }
@@ -102,7 +106,7 @@
                 </select>
             </div>
 
-            <div style="margin-top: 4px;">
+            <div style="margin-top: 8px;">
                 <label style="font-size: 12px; color: #cbd5e1;">📅 දිනය තෝරන්න:</label>
                 <input type="date" id="filter-att-date" onchange="renderTable()">
             </div>
@@ -113,9 +117,9 @@
             </div>
 
             <button class="btn btn-secondary" onclick="toggleAttendanceList()">📋 පැමිණීම් ලැයිස්තුව වසන්න / පෙන්වන්න</button>
-            <div class="filter-grid" style="margin-bottom:6px;">
-                <button class="btn btn-pdf" style="margin-top:8px;" onclick="exportDailyAttendancePDF()">📄 දෛනික PDF</button>
-                <button class="btn btn-success" style="margin-top:8px;" onclick="exportToExcel()">📥 වාර්තාව (.CSV)</button>
+            <div class="filter-grid" style="margin-bottom:6px; margin-top:6px;">
+                <button class="btn btn-pdf" style="margin-top:0;" onclick="exportDailyAttendancePDF()">📄 දෛනික PDF</button>
+                <button class="btn btn-success" style="margin-top:0;" onclick="exportToExcel()">📥 වාර්තාව (.CSV)</button>
             </div>
             <button class="btn btn-grid-pdf" style="margin-top:0; margin-bottom:10px;" onclick="exportMonthlyBinaryGridPDF()">📊 මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
 
@@ -132,8 +136,8 @@
         <div class="container">
             <h3 style="margin-top:0;">📊 පැමිණීමේ වාර්තා</h3>
             <div class="filter-grid">
-                <button class="btn" onclick="showDailyReport()">🗓️ අද දින වාර්තාව</button>
-                <button class="btn btn-secondary" onclick="showMonthlyReport()">📅 මේ මාසයේ වාර්තාව</button>
+                <button class="btn" style="margin-top:0;" onclick="showDailyReport()">🗓️ අද දින වාර්තාව</button>
+                <button class="btn btn-secondary" style="margin-top:0;" onclick="showMonthlyReport()">📅 මේ මාසයේ වාර්තාව</button>
             </div>
             <div id="report-view-box" style="margin-top:10px; padding:10px; background:#334155; border-radius:6px; display:none;"></div>
         </div>
@@ -158,7 +162,7 @@
                 </div>
             </div>
 
-            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #334155;">
+            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-top: 10px; margin-bottom: 8px; border: 1px solid #334155;">
                 <label style="color: var(--accent); font-weight: bold; font-size: 13px;">🟢 ආරම්භක මාසය (From):</label>
                 <div class="filter-grid" style="margin-top: 5px;">
                     <select id="start-year" onchange="renderPaymentList()">
@@ -292,13 +296,12 @@
 
     <!-- TAB 4: ගෘප් ක්ලාස් (Group Class) -->
     <div id="pane-grp" class="tab-pane">
-        <!-- ගෘප් ක්ලාස් නම් / ආයතන ටයිප් කරලා Add කිරීම -->
         <div class="container" style="border: 1px solid var(--warning);">
-            <h3 style="margin-top:0;">🏷️ ගෘප් ක්ලාස් / ආයතන නම් එකතු කිරීම</h3>
+            <h3 style="margin-top:0;">🏷️ ගෘප් / ආයතන නම් එකතු කිරීම</h3>
             <input type="text" id="new-grp-inst-name" placeholder="උදා: Group Class 1, Group Class 2, විමංසා Group...">
             <div class="filter-grid">
                 <button class="btn btn-success" style="margin-top:0;" onclick="addGroupInstitute()">➕ නම එකතු කරන්න</button>
-                <div style="display:flex; gap:4px;">
+                <div style="display:flex; gap:4px; flex-direction:row;">
                     <select id="delete-grp-inst-select" style="margin:0;"></select>
                     <button class="btn btn-danger" style="margin:0; width:auto; padding:0 10px;" title="මකන්න" onclick="deleteGroupInstitute()">🗑️</button>
                 </div>
@@ -318,7 +321,7 @@
             <h3 style="margin-top:0;">📋 ගෘප් පැමිණීම් ලැයිස්තුව සහ PDF</h3>
             <div class="filter-grid">
                 <div>
-                    <label style="font-size:12px;">ගෘප් ක්ලාස් / ආයතනය:</label>
+                    <label style="font-size:12px;">ගෘප් / ආයතනය:</label>
                     <select id="grp-filter-inst" onchange="renderGroupAttendanceTable()"></select>
                 </div>
                 <div>
@@ -330,7 +333,7 @@
                 </div>
             </div>
 
-            <div style="margin-top: 4px;">
+            <div style="margin-top: 8px;">
                 <label style="font-size: 12px; color: #cbd5e1;">📅 දිනය තෝරන්න:</label>
                 <input type="date" id="grp-filter-date" onchange="renderGroupAttendanceTable()">
             </div>
@@ -340,9 +343,9 @@
                 <span id="grp-today-att-count" class="today-count-pill">0</span>
             </div>
 
-            <div class="filter-grid" style="margin-bottom:6px;">
-                <button class="btn btn-pdf" style="margin-top:8px;" onclick="exportGroupDailyAttendancePDF()">📄 ගෘප් දෛනික PDF</button>
-                <button class="btn btn-success" style="margin-top:8px;" onclick="exportGroupAttendanceCSV()">📥 ගෘප් (.CSV)</button>
+            <div class="filter-grid" style="margin-bottom:6px; margin-top:6px;">
+                <button class="btn btn-pdf" style="margin-top:0;" onclick="exportGroupDailyAttendancePDF()">📄 ගෘප් දෛනික PDF</button>
+                <button class="btn btn-success" style="margin-top:0;" onclick="exportGroupAttendanceCSV()">📥 ගෘප් (.CSV)</button>
             </div>
             <button class="btn btn-grid-pdf" style="margin-top:0; margin-bottom:10px;" onclick="exportGroupMonthlyBinaryGridPDF()">📊 ගෘප් මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
 
@@ -358,7 +361,7 @@
             <h3 style="margin-top:0;">💰 ගෘප් ක්ලාස් ගෙවීම් සහ අරියස්</h3>
             <div class="filter-grid">
                 <div>
-                    <label>ගෘප් ක්ලාස් / ආයතනය:</label>
+                    <label>ගෘප් / ආයතනය:</label>
                     <select id="grp-pay-inst" onchange="renderGroupPaymentList()"></select>
                 </div>
                 <div>
@@ -370,7 +373,7 @@
                 </div>
             </div>
 
-            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #334155;">
+            <div style="background: #111827; padding: 10px; border-radius: 8px; margin-top: 10px; margin-bottom: 8px; border: 1px solid #334155;">
                 <label style="color: var(--accent); font-weight: bold; font-size: 13px;">🟢 ආරම්භක මාසය (From):</label>
                 <div class="filter-grid" style="margin-top: 5px;">
                     <select id="grp-start-year" onchange="renderGroupPaymentList()">
@@ -418,7 +421,7 @@
             <h3 id="grp-form-title" style="margin-top:0;">➕ ගෘප් ළමයා එකතු කිරීම / QR</h3>
             <div class="filter-grid">
                 <div>
-                    <label>ගෘප් ක්ලාස් / ආයතනය:</label>
+                    <label>ගෘප් / ආයතනය:</label>
                     <select id="grp-std-inst"></select>
                 </div>
                 <div>
@@ -518,6 +521,7 @@
 
     <script>
         const API_URL = "https://script.google.com/macros/s/AKfycbxGJHehaLD5Y4xkwMvkkSDw_1Oh8SbJpBLv7CtYenGcqpP55n3yTIP2Z-PQ9Ci9W1FfDw/exec";
+        const CACHE_KEY = "app_fast_cache_v1";
 
         let institutes = ["විමංසා", "නැණස"];
         let groupInstitutes = ["Group Class 1", "Group Class 2"];
@@ -534,6 +538,15 @@
         const monthNamesSinhala = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
         let currentYearVal = new Date().getFullYear().toString();
         let currentMonthVal = monthNamesSinhala[new Date().getMonth()];
+
+        function updateCache(patch) {
+            try {
+                let existing = {};
+                let raw = localStorage.getItem(CACHE_KEY);
+                if (raw) existing = JSON.parse(raw) || {};
+                localStorage.setItem(CACHE_KEY, JSON.stringify(Object.assign({}, existing, patch)));
+            } catch (e) {}
+        }
 
         function toInputDateValue(dateObj) {
             let d = dateObj instanceof Date ? dateObj : new Date();
@@ -681,6 +694,7 @@
                 return !(dy < targetYear || (dy === targetYear && dm <= targetMonthIdx));
             });
 
+            updateCache({ att: attendance });
             renderTable();
             renderPaymentList();
 
@@ -945,6 +959,39 @@
             });
         }
 
+        function applyLoadedDatasets(instData, grpInstData, stdData, attData, grpStdData, grpAttData) {
+            if (instData && instData.length > 0) {
+                institutes = instData.map(i => typeof i === 'string' ? i : (i.name || i.institute || '')).filter(Boolean);
+            }
+
+            if (grpInstData && grpInstData.length > 0) {
+                groupInstitutes = grpInstData.map(i => typeof i === 'string' ? i : (i.name || i.institute || '')).filter(Boolean);
+            } else {
+                let savedGrpInst = localStorage.getItem('group_institutes_list');
+                if (savedGrpInst) {
+                    try {
+                        let parsed = JSON.parse(savedGrpInst);
+                        if (Array.isArray(parsed) && parsed.length > 0) groupInstitutes = parsed;
+                    } catch(e) {}
+                }
+            }
+
+            populateInstitutes();
+            populateGroupInstitutes();
+
+            students = parseStudentsArray(stdData);
+            attendance = parseAttendanceArray(attData, students);
+            groupStudents = parseStudentsArray(grpStdData);
+            groupAttendance = parseAttendanceArray(grpAttData, groupStudents);
+
+            renderStudentList();
+            renderPaymentList();
+            renderTable();
+            renderGroupStudentList();
+            renderGroupPaymentList();
+            renderGroupAttendanceTable();
+        }
+
         async function loadAllData() {
             let todayStr = toInputDateValue(new Date());
             ['filter-att-date', 'grp-filter-date'].forEach(id => {
@@ -963,46 +1010,38 @@
 
             loadFeeInputsFromStorage();
 
-            let instData = await fetchSheetData("institutes");
-            if(instData && instData.length > 0) {
-                institutes = instData.map(i => i.name || i.institute || '').filter(Boolean);
+            let overlay = document.getElementById('loading-overlay');
+            let cachedRaw = localStorage.getItem(CACHE_KEY);
+
+            if (cachedRaw) {
+                try {
+                    let c = JSON.parse(cachedRaw);
+                    applyLoadedDatasets(c.inst, c.grpInst, c.std, c.att, c.grpStd, c.grpAtt);
+                    if (overlay) overlay.style.display = 'none';
+                } catch (e) {}
             }
 
-            let grpInstData = await fetchSheetData("group_institutes");
-            if (grpInstData && grpInstData.length > 0) {
-                groupInstitutes = grpInstData.map(i => i.name || i.institute || '').filter(Boolean);
-            } else {
-                let savedGrpInst = localStorage.getItem('group_institutes_list');
-                if (savedGrpInst) {
-                    try {
-                        let parsed = JSON.parse(savedGrpInst);
-                        if (Array.isArray(parsed) && parsed.length > 0) groupInstitutes = parsed;
-                    } catch(e) {}
-                }
-            }
+            const [instData, grpInstData, stdData, attData, grpStdData, grpAttData] = await Promise.all([
+                fetchSheetData("institutes"),
+                fetchSheetData("group_institutes"),
+                fetchSheetData("students"),
+                fetchSheetData("attendance"),
+                fetchSheetData("group_students"),
+                fetchSheetData("group_attendance")
+            ]);
 
-            populateInstitutes();
-            populateGroupInstitutes();
+            applyLoadedDatasets(instData, grpInstData, stdData, attData, grpStdData, grpAttData);
 
-            let stdData = await fetchSheetData("students");
-            students = parseStudentsArray(stdData);
+            updateCache({
+                inst: instData,
+                grpInst: grpInstData,
+                std: stdData,
+                att: attData,
+                grpStd: grpStdData,
+                grpAtt: grpAttData
+            });
 
-            let attData = await fetchSheetData("attendance");
-            attendance = parseAttendanceArray(attData, students);
-
-            let grpStdData = await fetchSheetData("group_students");
-            groupStudents = parseStudentsArray(grpStdData);
-
-            let grpAttData = await fetchSheetData("group_attendance");
-            groupAttendance = parseAttendanceArray(grpAttData, groupStudents);
-
-            renderStudentList();
-            renderPaymentList();
-            renderTable();
-            renderGroupStudentList();
-            renderGroupPaymentList();
-            renderGroupAttendanceTable();
-            document.getElementById('loading-overlay').style.display = 'none';
+            if (overlay) overlay.style.display = 'none';
         }
 
         window.onload = function() { loadAllData(); }
@@ -1031,23 +1070,25 @@
 
         window.addGroupInstitute = async function() {
             let name = document.getElementById('new-grp-inst-name').value.trim();
-            if (!name) { alert("ගෘප් ක්ලාස් හෝ ආයතනයේ නම ටයිප් කරන්න."); return; }
+            if (!name) { alert("ගෘප් / ආයතනයේ නම ටයිප් කරන්න."); return; }
             if (groupInstitutes.includes(name)) { alert("මෙම නම දැනටමත් ඇතුළත් කර ඇත."); return; }
             groupInstitutes.push(name);
             localStorage.setItem('group_institutes_list', JSON.stringify(groupInstitutes));
+            updateCache({ grpInst: groupInstitutes });
             populateGroupInstitutes();
             document.getElementById('new-grp-inst-name').value = '';
             await apiCall({ sheet: 'group_institutes', action: 'add', row: [name] });
-            alert(`✅ "${name}" ගෘප් ක්ලාස් ලැයිස්තුවට එකතු කරන ලදී!`);
+            alert(`✅ "${name}" ගෘප් ලැයිස්තුවට එකතු කරන ලදී!`);
         }
 
         window.deleteGroupInstitute = async function() {
             let name = document.getElementById('delete-grp-inst-select').value;
             if (!name) return;
             if (groupInstitutes.length <= 1) { alert("අඩුම තරමේ එක නමක්වත් තිබිය යුතුය."); return; }
-            if (confirm(`"${name}" ගෘප් ක්ලාස් නම මකන්නද?`)) {
+            if (confirm(`"${name}" ගෘප් නම මකන්නද?`)) {
                 groupInstitutes = groupInstitutes.filter(i => i !== name);
                 localStorage.setItem('group_institutes_list', JSON.stringify(groupInstitutes));
+                updateCache({ grpInst: groupInstitutes });
                 populateGroupInstitutes();
                 await apiCall({ sheet: 'group_institutes', action: 'delete', id: name });
             }
@@ -1058,11 +1099,11 @@
             if(!name) { alert("ආයතනයේ නම ඇතුළත් කරන්න."); return; }
             if(institutes.includes(name)) { alert("මෙම ආයතනය දැනටමත් ඇත."); return; }
             institutes.push(name);
+            updateCache({ inst: institutes });
             populateInstitutes();
             document.getElementById('new-inst-name').value = '';
             await apiCall({ sheet: 'institutes', action: 'add', row: [name] });
             alert("ආයතනය එකතු කරන ලදී!");
-            loadAllData();
         }
 
         window.deleteInstitute = async function() {
@@ -1070,9 +1111,9 @@
             if(institutes.length <= 1) { alert("අඩුම තරමේ එක ආයතනයක්වත් තිබිය යුතුය."); return; }
             if(confirm(`"${name}" ආයතනය මකන්නද?`)) {
                 institutes = institutes.filter(i => i !== name);
+                updateCache({ inst: institutes });
                 populateInstitutes();
                 await apiCall({ sheet: 'institutes', action: 'delete', id: name });
-                loadAllData();
             }
         }
 
@@ -1095,7 +1136,6 @@
             }
             
             students[id] = { name, phone, grade, inst, payments: {}, cardType };
-            
             generateQRVisual(id, name);
 
             await apiCall({ sheet: 'students', action: 'add', row: [id, name, phone, grade, inst, JSON.stringify({}), cardType] });
@@ -1218,6 +1258,7 @@
 
                 let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst };
                 attendance.push(attRecord);
+                updateCache({ att: attendance });
                 renderTable();
                 renderPaymentList();
 
@@ -1236,6 +1277,7 @@
             }
 
             attendance = attendance.filter(a => !(String(a.id).trim() === String(studentId).trim() && isSameDay(a.date, dateVal)));
+            updateCache({ att: attendance });
             renderTable();
             renderPaymentList();
 
@@ -1404,6 +1446,7 @@
                 let dateEl = document.getElementById('grp-filter-date');
                 if (dateEl) dateEl.value = isoDate;
                 groupAttendance.push({ id: studentId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst });
+                updateCache({ grpAtt: groupAttendance });
                 renderGroupAttendanceTable();
                 renderGroupPaymentList();
                 await apiCall({ sheet: 'group_attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, isoDate, time] });
@@ -1442,6 +1485,7 @@
             let displayName = studentName || (groupStudents[studentId] ? groupStudents[studentId].name : studentId);
             if (!confirm(`"${displayName}" (${studentId}) ගේ මෙම දින ගෘප් පැමිණීම ඉවත් කරන්නද?`)) return;
             groupAttendance = groupAttendance.filter(a => !(String(a.id).trim() === String(studentId).trim() && isSameDay(a.date, dateVal)));
+            updateCache({ grpAtt: groupAttendance });
             renderGroupAttendanceTable();
             renderGroupPaymentList();
             await apiCall({ sheet: 'group_attendance', action: 'delete', id: studentId, date: dateVal });
