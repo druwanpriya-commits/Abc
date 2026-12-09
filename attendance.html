@@ -39,6 +39,8 @@
         .badge-free { background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
         .badge-arrears { background: #ef4444; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; display: inline-block; margin-top: 3px; }
         .badge-att { background: #0f172a; border: 1px solid #38bdf8; color: #38bdf8; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; display: inline-block; margin-top: 3px; cursor: pointer; }
+        .badge-type-gen { background: #0284c7; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+        .badge-type-grp { background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
         .att-dates-box { background: #0f172a; border: 1px solid #475569; border-radius: 6px; padding: 6px; margin-top: 4px; font-size: 11px; color: #e2e8f0; white-space: normal; text-align: left; }
 
         .today-summary-bar { background: #0f172a; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
@@ -66,6 +68,7 @@
         .fee-box-card label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; font-weight: bold; }
         .fee-box-card input { margin: 0; padding: 6px; font-size: 13px; }
 
+        .custom-fee-box { background: #0f172a; border: 1px dashed var(--warning); border-radius: 8px; padding: 10px; margin-top: 10px; }
         .msg-btn-group { display: flex; gap: 4px; justify-content: center; margin-top: 4px; flex-wrap: wrap; }
         .msg-mini-btn { padding: 3px 5px; font-size: 10px; text-decoration: none; border-radius: 4px; font-weight: bold; display: inline-block; line-height: 1.2; }
     </style>
@@ -82,18 +85,19 @@
         <button class="tab-btn" onclick="openTab('pane-set', this)">⚙️ සැකසුම්</button>
     </div>
 
-    <!-- TAB 1: පැමිණීම & වාර්තා -->
+    <!-- TAB 1: පැමිණීම & වාර්තා (Single Universal QR Scanner + Linked Manual Search) -->
     <div id="pane-att" class="tab-pane active">
         <div class="container">
-            <h2 style="margin-top:0;">📷 QR පැමිණීම</h2>
+            <h2 style="margin-top:0;">📷 QR පැමිණීම (General & Group)</h2>
+            <p style="font-size:12px; color:#94a3b8; margin:0 0 8px 0;">එකම Scanner එකෙන් General හෝ Group ඕනෑම QR එකක් scan කළ විට අදාළ පන්තියට ඉබේම වැටේ.</p>
             <div id="reader"></div>
             <div id="status-box" style="margin-top:10px; text-align:center; display:none; padding:10px; border-radius:6px; background:#334155;"></div>
         </div>
 
         <div class="container" style="border: 1px solid var(--primary);">
-            <h3 style="margin-top:0;">✍️ අතින් පැමිණීම සටහන් කිරීම</h3>
+            <h3 style="margin-top:0;">✍️ අතින් පැමිණීම සටහන් කිරීම (General + Group)</h3>
             <input type="text" id="manual-search-input" placeholder="ID අංකය හෝ නම ගහන්න..." onkeyup="searchStudentForManualAtt()">
-            <div id="manual-search-results" style="max-height: 150px; overflow-y: auto; margin-top: 5px;"></div>
+            <div id="manual-search-results" style="max-height: 170px; overflow-y: auto; margin-top: 5px;"></div>
         </div>
 
         <div class="container">
@@ -143,7 +147,7 @@
         </div>
     </div>
 
-    <!-- TAB 2: මුදල් ගෙවීම් -->
+    <!-- TAB 2: මුදල් ගෙවීම් (General Class) -->
     <div id="pane-pay" class="tab-pane">
         <div class="container">
             <h3 style="margin-top:0;">💰 මුදල් ගෙවීම් සහ අරියස් පරීක්ෂාව</h3>
@@ -151,7 +155,7 @@
             <div class="filter-grid">
                 <div>
                     <label>ආයතනය:</label>
-                    <select id="pay-filter-inst" onchange="renderPaymentList()"></select>
+                    <select id="pay-filter-inst" onchange="onGeneralFeeScopeChange()"></select>
                 </div>
                 <div>
                     <label>ශ්‍රේණිය:</label>
@@ -160,6 +164,18 @@
                         <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                     </select>
                 </div>
+            </div>
+
+            <!-- Class Fee Input Box (General Class) -->
+            <div class="custom-fee-box">
+                <label id="gen-specific-fee-label" style="color: var(--warning); font-weight: bold; font-size: 12px; display:block; margin-bottom:4px;">
+                    💵 මෙම පන්තියේ මාසික ගාස්තුව (රු.):
+                </label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="number" id="gen-class-fee-input" placeholder="උදා: 1200" style="margin:0; padding:7px;">
+                    <button class="btn btn-warning" style="width:auto; padding:7px 12px; margin:0; white-space:nowrap;" onclick="saveGeneralClassFee()">💾 ගාස්තුව Save</button>
+                </div>
+                <div id="gen-class-fee-note" style="font-size:11px; color:#94a3b8; margin-top:4px;"></div>
             </div>
 
             <div style="background: #111827; padding: 10px; border-radius: 8px; margin-top: 10px; margin-bottom: 8px; border: 1px solid #334155;">
@@ -199,11 +215,11 @@
 
                 <div class="filter-grid" style="margin-top: 8px;">
                     <div id="fee-card-6-9" class="fee-box-card">
-                        <label>6–9 ගාස්තුව (රු.):</label>
+                        <label>6–9 Default (රු.):</label>
                         <input type="number" id="fee-input-6-9" value="1100" placeholder="1100" oninput="onFeeChange('6_9')">
                     </div>
                     <div id="fee-card-10-11" class="fee-box-card">
-                        <label>10–11 ගාස්තුව (රු.):</label>
+                        <label>10–11 Default (රු.):</label>
                         <input type="number" id="fee-input-10-11" value="1200" placeholder="1200" oninput="onFeeChange('10_11')">
                     </div>
                 </div>
@@ -294,7 +310,7 @@
         </div>
     </div>
 
-    <!-- TAB 4: ගෘප් ක්ලාස් (Group Class) -->
+    <!-- TAB 4: ගෘප් ක්ලාස් (Group Class — Uses Universal QR Scanner + Manual Search + Group Fee Box) -->
     <div id="pane-grp" class="tab-pane">
         <div class="container" style="border: 1px solid var(--warning);">
             <h3 style="margin-top:0;">🏷️ ගෘප් / ආයතන නම් එකතු කිරීම</h3>
@@ -309,10 +325,9 @@
         </div>
 
         <div class="container" style="border: 1px solid var(--accent);">
-            <h3 style="margin-top:0;">👥 ගෘප් ක්ලාස් — QR සහ අතින් පැමිණීම</h3>
-            <div id="grp-reader"></div>
-            <div id="grp-status-box" style="margin-top:10px; text-align:center; display:none; padding:10px; border-radius:6px; background:#334155;"></div>
-
+            <h3 style="margin-top:0;">✍️ ගෘප් ක්ලාස් — අතින් පැමිණීම (Manual Mark)</h3>
+            <p style="font-size:12px; color:#94a3b8; margin:0 0 8px 0;">QR Scan කිරීම "📷 පැමිණීම" tab එකේ ඇති තනි scanner එකෙන්ම සිදුවේ. මෙතනින් ගෘප් ළමුන් අතින් search කර mark කළ හැක.</p>
+            <div id="grp-status-box" style="margin-bottom:8px; text-align:center; display:none; padding:10px; border-radius:6px; background:#334155;"></div>
             <input type="text" id="grp-manual-search" placeholder="ගෘප් ළමයාගේ ID අංකය හෝ නම ගහන්න..." onkeyup="searchGroupStudentForManualAtt()">
             <div id="grp-manual-results" style="max-height: 150px; overflow-y: auto; margin-top: 5px;"></div>
         </div>
@@ -362,15 +377,27 @@
             <div class="filter-grid">
                 <div>
                     <label>ගෘප් / ආයතනය:</label>
-                    <select id="grp-pay-inst" onchange="renderGroupPaymentList()"></select>
+                    <select id="grp-pay-inst" onchange="onGroupFeeScopeChange()"></select>
                 </div>
                 <div>
                     <label>ශ්‍රේණිය:</label>
-                    <select id="grp-pay-grade" onchange="renderGroupPaymentList()">
+                    <select id="grp-pay-grade" onchange="onGroupFeeScopeChange()">
                         <option value="6 වසර">6 වසර</option><option value="7 වසර">7 වසර</option><option value="8 වසර">8 වසර</option>
                         <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                     </select>
                 </div>
+            </div>
+
+            <!-- Group Class Fee Input Box -->
+            <div class="custom-fee-box">
+                <label id="grp-specific-fee-label" style="color: var(--accent); font-weight: bold; font-size: 12px; display:block; margin-bottom:4px;">
+                    💵 මෙම ගෘප් පන්තියේ මාසික ගාස්තුව (රු.):
+                </label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="number" id="grp-class-fee-input" placeholder="උදා: 1000" style="margin:0; padding:7px;">
+                    <button class="btn btn-success" style="width:auto; padding:7px 12px; margin:0; white-space:nowrap;" onclick="saveGroupClassFee()">💾 ගාස්තුව Save</button>
+                </div>
+                <div id="grp-class-fee-note" style="font-size:11px; color:#94a3b8; margin-top:4px;"></div>
             </div>
 
             <div style="background: #111827; padding: 10px; border-radius: 8px; margin-top: 10px; margin-bottom: 8px; border: 1px solid #334155;">
@@ -534,6 +561,7 @@
         let showStudentListFlag = false;
         let expandedAttStudentIds = new Set();
         let expandedGroupAttIds = new Set();
+        let universalScanner = null;
 
         const monthNamesSinhala = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"];
         let currentYearVal = new Date().getFullYear().toString();
@@ -763,12 +791,114 @@
             return defaultVal;
         }
 
+        function getGeneralClassFee(inst, grade) {
+            if (inst && grade) {
+                let raw = localStorage.getItem(`gen_class_fee_${inst}__${grade}`);
+                if (raw !== null && raw !== '' && !isNaN(parseFloat(raw)) && parseFloat(raw) >= 0) {
+                    return parseFloat(raw);
+                }
+            }
+            return isSeniorGrade(grade) ? getStoredFee('10_11') : getStoredFee('6_9');
+        }
+
+        function getGroupClassFee(inst, grade) {
+            if (inst && grade) {
+                let raw = localStorage.getItem(`grp_class_fee_${inst}__${grade}`);
+                if (raw !== null && raw !== '' && !isNaN(parseFloat(raw)) && parseFloat(raw) >= 0) {
+                    return parseFloat(raw);
+                }
+            }
+            return isSeniorGrade(grade) ? getStoredFee('10_11') : getStoredFee('6_9');
+        }
+
+        window.saveGeneralClassFee = function() {
+            let inst = document.getElementById('pay-filter-inst').value;
+            let grade = document.getElementById('pay-filter-grade').value;
+            let val = parseFloat(document.getElementById('gen-class-fee-input').value);
+            if (isNaN(val) || val < 0) {
+                alert("කරුණාකර වලංගු මුදලක් ඇතුළත් කරන්න.");
+                return;
+            }
+            localStorage.setItem(`gen_class_fee_${inst}__${grade}`, val);
+            syncGeneralFeeInputUI();
+            renderPaymentList();
+            alert(`✅ ${inst} — ${grade} පන්ති ගාස්තුව Rs. ${val} ලෙස සේව් කරන ලදී!`);
+        }
+
+        window.saveGroupClassFee = function() {
+            let inst = document.getElementById('grp-pay-inst').value;
+            let grade = document.getElementById('grp-pay-grade').value;
+            let val = parseFloat(document.getElementById('grp-class-fee-input').value);
+            if (isNaN(val) || val < 0) {
+                alert("කරුණාකර වලංගු මුදලක් ඇතුළත් කරන්න.");
+                return;
+            }
+            localStorage.setItem(`grp_class_fee_${inst}__${grade}`, val);
+            syncGroupFeeInputUI();
+            renderGroupPaymentList();
+            alert(`✅ ${inst} — ${grade} ගෘප් ගාස්තුව Rs. ${val} ලෙස සේව් කරන ලදී!`);
+        }
+
+        function syncGeneralFeeInputUI() {
+            let instEl = document.getElementById('pay-filter-inst');
+            let gradeEl = document.getElementById('pay-filter-grade');
+            let inputEl = document.getElementById('gen-class-fee-input');
+            let labelEl = document.getElementById('gen-specific-fee-label');
+            let noteEl = document.getElementById('gen-class-fee-note');
+            if (!instEl || !gradeEl || !inputEl) return;
+
+            let inst = instEl.value;
+            let grade = gradeEl.value;
+            let currentFee = getGeneralClassFee(inst, grade);
+            inputEl.value = currentFee;
+            if (labelEl) labelEl.innerText = `💵 ${inst} — ${grade} පන්ති ගාස්තුව (රු.):`;
+            let hasCustom = localStorage.getItem(`gen_class_fee_${inst}__${grade}`) !== null;
+            if (noteEl) {
+                noteEl.innerText = hasCustom
+                    ? `මෙම පන්තියට වෙන් කළ ගාස්තුව: Rs. ${currentFee}`
+                    : `Default ගාස්තුව භාවිත වේ: Rs. ${currentFee} (වෙනස් කර Save ඔබන්න)`;
+            }
+        }
+
+        function syncGroupFeeInputUI() {
+            let instEl = document.getElementById('grp-pay-inst');
+            let gradeEl = document.getElementById('grp-pay-grade');
+            let inputEl = document.getElementById('grp-class-fee-input');
+            let labelEl = document.getElementById('grp-specific-fee-label');
+            let noteEl = document.getElementById('grp-class-fee-note');
+            if (!instEl || !gradeEl || !inputEl) return;
+
+            let inst = instEl.value;
+            let grade = gradeEl.value;
+            let currentFee = getGroupClassFee(inst, grade);
+            inputEl.value = currentFee;
+            if (labelEl) labelEl.innerText = `💵 ${inst} — ${grade} ගෘප් ගාස්තුව (රු.):`;
+            let hasCustom = localStorage.getItem(`grp_class_fee_${inst}__${grade}`) !== null;
+            if (noteEl) {
+                noteEl.innerText = hasCustom
+                    ? `මෙම ගෘප් පන්තියට වෙන් කළ ගාස්තුව: Rs. ${currentFee}`
+                    : `Default ගාස්තුව භාවිත වේ: Rs. ${currentFee} (වෙනස් කර Save ඔබන්න)`;
+            }
+        }
+
+        window.onGeneralFeeScopeChange = function() {
+            syncGeneralFeeInputUI();
+            renderPaymentList();
+        }
+
+        window.onGroupFeeScopeChange = function() {
+            syncGroupFeeInputUI();
+            renderGroupPaymentList();
+        }
+
         function loadFeeInputsFromStorage() {
             let f69 = document.getElementById('fee-input-6-9');
             let f1011 = document.getElementById('fee-input-10-11');
             if (f69) f69.value = getStoredFee('6_9');
             if (f1011) f1011.value = getStoredFee('10_11');
             highlightActiveFeeCard();
+            syncGeneralFeeInputUI();
+            syncGroupFeeInputUI();
         }
 
         function highlightActiveFeeCard() {
@@ -790,7 +920,7 @@
             if (statusEl) {
                 let v69 = getStoredFee('6_9');
                 let v1011 = getStoredFee('10_11');
-                statusEl.innerText = `💾 සේව් වී ඇති ගාස්තු — 6–9: Rs. ${v69} | 10–11: Rs. ${v1011}`;
+                statusEl.innerText = `💾 Default ගාස්තු — 6–9: Rs. ${v69} | 10–11: Rs. ${v1011}`;
             }
         }
 
@@ -801,6 +931,8 @@
             if (!isNaN(val) && val >= 0) {
                 localStorage.setItem(storageKey, val);
                 highlightActiveFeeCard();
+                syncGeneralFeeInputUI();
+                syncGroupFeeInputUI();
             }
             renderPaymentList();
             renderGroupPaymentList();
@@ -808,19 +940,13 @@
 
         window.onGradeSelectChange = function() {
             highlightActiveFeeCard();
+            syncGeneralFeeInputUI();
             renderPaymentList();
         }
 
-        function getActiveFeeForGrade(grade) {
-            if (isSeniorGrade(grade)) {
-                let el = document.getElementById('fee-input-10-11');
-                let val = el ? parseFloat(el.value) : getStoredFee('10_11');
-                return !isNaN(val) && val >= 0 ? val : getStoredFee('10_11');
-            } else {
-                let el = document.getElementById('fee-input-6-9');
-                let val = el ? parseFloat(el.value) : getStoredFee('6_9');
-                return !isNaN(val) && val >= 0 ? val : getStoredFee('6_9');
-            }
+        function getActiveFeeForGrade(grade, inst = '') {
+            if (inst) return getGeneralClassFee(inst, grade);
+            return isSeniorGrade(grade) ? getStoredFee('10_11') : getStoredFee('6_9');
         }
 
         function playBeep() {
@@ -978,6 +1104,7 @@
 
             populateInstitutes();
             populateGroupInstitutes();
+            loadFeeInputsFromStorage();
 
             students = parseStudentsArray(stdData);
             attendance = parseAttendanceArray(attData, students);
@@ -1044,7 +1171,20 @@
             if (overlay) overlay.style.display = 'none';
         }
 
-        window.onload = function() { loadAllData(); }
+        function initSingleUniversalScanner() {
+            try {
+                if (universalScanner || typeof Html5QrcodeScanner === 'undefined') return;
+                universalScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
+                universalScanner.render((decodedText) => {
+                    processUniversalAttendance(decodedText);
+                }, (error) => {});
+            } catch(e) { console.log(e); }
+        }
+
+        window.onload = function() {
+            loadAllData();
+            initSingleUniversalScanner();
+        }
 
         window.populateInstitutes = function() {
             let options = institutes.map(i => `<option value="${i}">${i}</option>`).join('');
@@ -1052,6 +1192,7 @@
                 let el = document.getElementById(id);
                 if(el) el.innerHTML = options;
             });
+            syncGeneralFeeInputUI();
             renderPaymentList();
             renderStudentList();
             renderTable();
@@ -1063,6 +1204,7 @@
                 let el = document.getElementById(id);
                 if (el) el.innerHTML = options;
             });
+            syncGroupFeeInputUI();
             renderGroupAttendanceTable();
             renderGroupPaymentList();
             renderGroupStudentList();
@@ -1235,40 +1377,69 @@
             document.getElementById('qrcode-container').style.display = 'none';
         }
 
-        window.processAttendance = async function(studentId) {
-            let std = students[studentId];
+        // Single Universal Attendance Handler (General + Group)
+        window.processUniversalAttendance = async function(studentId) {
+            let cleanId = String(studentId || '').trim();
             let statusBox = document.getElementById('status-box');
-            statusBox.style.display = 'block';
+            let grpStatusBox = document.getElementById('grp-status-box');
+            if (statusBox) statusBox.style.display = 'block';
 
-            if(!std) {
-                statusBox.innerHTML = `❌ හඳුනා නොගත් ID අංකයකි: ${studentId}`;
+            let std = students[cleanId];
+            let grpStd = groupStudents[cleanId];
+
+            if (!std && !grpStd) {
+                if (statusBox) statusBox.innerHTML = `❌ හඳුනා නොගත් ID අංකයකි: ${cleanId}`;
                 return;
             }
 
             playBeep();
-
             let now = new Date();
             let isoDate = toInputDateValue(now);
-            let time = now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-            let alreadyMarked = attendance.some(a => a.id === studentId && isSameDay(a.date, isoDate));
+            let time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-            if(!alreadyMarked) {
-                let dateInputEl = document.getElementById('filter-att-date');
-                if (dateInputEl) dateInputEl.value = isoDate;
+            if (std) {
+                let alreadyMarked = attendance.some(a => a.id === cleanId && isSameDay(a.date, isoDate));
+                if (!alreadyMarked) {
+                    let dateInputEl = document.getElementById('filter-att-date');
+                    if (dateInputEl) dateInputEl.value = isoDate;
 
-                let attRecord = { id: studentId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst };
-                attendance.push(attRecord);
-                updateCache({ att: attendance });
-                renderTable();
-                renderPaymentList();
+                    attendance.push({ id: cleanId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst });
+                    updateCache({ att: attendance });
+                    renderTable();
+                    renderPaymentList();
 
-                await apiCall({ sheet: 'attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, isoDate, time] });
-                
-                statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> පැමිණියා! (${time})`;
-            } else {
-                statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
+                    await apiCall({ sheet: 'attendance', action: 'add', row: [cleanId, std.name, std.grade, std.inst, isoDate, time] });
+                    if (statusBox) statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> (${std.inst} - ${std.grade}) පැමිණියා! (${time})`;
+                } else {
+                    if (statusBox) statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
+                }
+                return;
+            }
+
+            if (grpStd) {
+                let alreadyGrpMarked = groupAttendance.some(a => a.id === cleanId && isSameDay(a.date, isoDate));
+                if (!alreadyGrpMarked) {
+                    let grpDateEl = document.getElementById('grp-filter-date');
+                    if (grpDateEl) grpDateEl.value = isoDate;
+
+                    groupAttendance.push({ id: cleanId, name: grpStd.name, phone: grpStd.phone, time, date: isoDate, grade: grpStd.grade, inst: grpStd.inst });
+                    updateCache({ grpAtt: groupAttendance });
+                    renderGroupAttendanceTable();
+                    renderGroupPaymentList();
+
+                    await apiCall({ sheet: 'group_attendance', action: 'add', row: [cleanId, grpStd.name, grpStd.grade, grpStd.inst, isoDate, time] });
+                    let msg = `✅ <b style="color:var(--accent);">${grpStd.name}</b> [Group: ${grpStd.inst} - ${grpStd.grade}] පැමිණියා! (${time})`;
+                    if (statusBox) statusBox.innerHTML = msg;
+                    if (grpStatusBox) { grpStatusBox.style.display = 'block'; grpStatusBox.innerHTML = msg; }
+                } else {
+                    let warnMsg = `⚠️ <b style="color:var(--warning);">${grpStd.name}</b> [Group] දැනටමත් සටහන් කර ඇත!`;
+                    if (statusBox) statusBox.innerHTML = warnMsg;
+                    if (grpStatusBox) { grpStatusBox.style.display = 'block'; grpStatusBox.innerHTML = warnMsg; }
+                }
             }
         }
+
+        window.processAttendance = window.processUniversalAttendance;
 
         window.removeAttendanceRecord = async function(studentId, dateVal, studentName) {
             let displayName = studentName || (students[studentId] ? students[studentId].name : studentId);
@@ -1283,18 +1454,6 @@
 
             await apiCall({ sheet: 'attendance', action: 'delete', id: studentId, date: dateVal });
         }
-
-        try {
-            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }).render((decodedText) => {
-                processAttendance(decodedText);
-            }, (error) => {});
-        } catch(e) { console.log(e); }
-
-        try {
-            new Html5QrcodeScanner("grp-reader", { fps: 10, qrbox: 250 }).render((decodedText) => {
-                processGroupAttendance(decodedText);
-            }, (error) => {});
-        } catch(e) { console.log(e); }
 
         // ---------------- GROUP CLASS FUNCTIONS ----------------
         function generateGroupQRVisual(id, name) {
@@ -1428,32 +1587,8 @@
             });
         }
 
-        window.processGroupAttendance = async function(studentId) {
-            let std = groupStudents[studentId];
-            let statusBox = document.getElementById('grp-status-box');
-            statusBox.style.display = 'block';
-            if (!std) {
-                statusBox.innerHTML = `❌ හඳුනා නොගත් ගෘප් ID අංකයකි: ${studentId}`;
-                return;
-            }
-            playBeep();
-            let now = new Date();
-            let isoDate = toInputDateValue(now);
-            let time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            let alreadyMarked = groupAttendance.some(a => a.id === studentId && isSameDay(a.date, isoDate));
-
-            if (!alreadyMarked) {
-                let dateEl = document.getElementById('grp-filter-date');
-                if (dateEl) dateEl.value = isoDate;
-                groupAttendance.push({ id: studentId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst });
-                updateCache({ grpAtt: groupAttendance });
-                renderGroupAttendanceTable();
-                renderGroupPaymentList();
-                await apiCall({ sheet: 'group_attendance', action: 'add', row: [studentId, std.name, std.grade, std.inst, isoDate, time] });
-                statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> (${std.inst} - ${std.grade}) පැමිණියා! (${time})`;
-            } else {
-                statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් සටහන් කර ඇත!`;
-            }
+        window.processGroupAttendance = function(studentId) {
+            processUniversalAttendance(studentId);
         }
 
         window.searchGroupStudentForManualAtt = function() {
@@ -1476,7 +1611,7 @@
         }
 
         window.manualGroupMark = function(id) {
-            processGroupAttendance(id);
+            processUniversalAttendance(id);
             document.getElementById('grp-manual-search').value = '';
             document.getElementById('grp-manual-results').innerHTML = '';
         }
@@ -1551,7 +1686,7 @@
             let startM = smEl.value;
             let endY = eyEl.value;
             let endM = emEl.value;
-            let defaultFee = getActiveFeeForGrade(selectedGrade);
+            let defaultFee = getGroupClassFee(selectedInst, selectedGrade);
             let targetKey = `${endY}_${endM}`;
 
             let totalCount = 0, paidCount = 0, unpaidCount = 0, totalRevenue = 0;
@@ -1625,8 +1760,8 @@
         window.toggleGroupPayment = async function(id) {
             let endY = document.getElementById('grp-end-year').value;
             let endM = document.getElementById('grp-end-month').value;
-            let grade = groupStudents[id] ? groupStudents[id].grade : document.getElementById('grp-pay-grade').value;
-            let currentFee = getActiveFeeForGrade(grade);
+            let s = groupStudents[id];
+            let currentFee = s ? getGroupClassFee(s.inst, s.grade) : getGroupClassFee(document.getElementById('grp-pay-inst').value, document.getElementById('grp-pay-grade').value);
             let targetKey = `${endY}_${endM}`;
             if (!groupStudents[id].payments) groupStudents[id].payments = {};
             if (groupStudents[id].payments[targetKey]) delete groupStudents[id].payments[targetKey];
@@ -1722,7 +1857,7 @@
             let startM = document.getElementById('grp-start-month').value;
             let endY = document.getElementById('grp-end-year').value;
             let endM = document.getElementById('grp-end-month').value;
-            let defaultFee = getActiveFeeForGrade(selectedGrade);
+            let defaultFee = getGroupClassFee(selectedInst, selectedGrade);
             let targetKey = `${endY}_${endM}`;
 
             let sortedIds = Object.keys(groupStudents).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
@@ -1804,6 +1939,7 @@
             }
         }
 
+        // Linked Manual Search across both General & Group students
         window.searchStudentForManualAtt = function() {
             let query = document.getElementById('manual-search-input').value.toLowerCase().trim();
             let resDiv = document.getElementById('manual-search-results');
@@ -1811,21 +1947,36 @@
             resDiv.innerHTML = '';
             if(!query) return;
 
+            let html = '';
             Object.keys(students).forEach(id => {
                 let s = students[id];
                 if(id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query)) {
-                    resDiv.innerHTML += `
+                    html += `
                         <div style="background:#1e293b; padding:8px; margin-top:4px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; border:1px solid #475569;">
-                            <div><b>${s.name}</b> (${id}) - <small>${s.grade}</small></div>
+                            <div><span class="badge-type-gen">Class</span> <b>${s.name}</b> (${id}) - <small>${s.inst} | ${s.grade}</small></div>
                             <button class="btn btn-success" style="width:auto; padding:4px 8px; margin:0;" onclick="manualMark('${id}')">මාක් කරන්න</button>
                         </div>
                     `;
                 }
             });
+
+            Object.keys(groupStudents).forEach(id => {
+                let s = groupStudents[id];
+                if(id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query)) {
+                    html += `
+                        <div style="background:#1e293b; padding:8px; margin-top:4px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; border:1px solid var(--warning);">
+                            <div><span class="badge-type-grp">Group</span> <b>${s.name}</b> (${id}) - <small>${s.inst} | ${s.grade}</small></div>
+                            <button class="btn btn-success" style="width:auto; padding:4px 8px; margin:0;" onclick="manualMark('${id}')">මාක් කරන්න</button>
+                        </div>
+                    `;
+                }
+            });
+
+            resDiv.innerHTML = html || `<div style="color:#94a3b8; font-size:12px; padding:6px;">ගැළපෙන ළමයෙක් හමු නොවීය.</div>`;
         }
 
         window.manualMark = function(id) {
-            processAttendance(id);
+            processUniversalAttendance(id);
             document.getElementById('manual-search-input').value = '';
             document.getElementById('manual-search-results').innerHTML = '';
         }
@@ -2123,7 +2274,7 @@
             let startM = document.getElementById('start-month').value;
             let endY = document.getElementById('pay-filter-year').value;
             let endM = document.getElementById('pay-filter-month').value;
-            let defaultFee = getActiveFeeForGrade(selectedGrade);
+            let defaultFee = getActiveFeeForGrade(selectedGrade, selectedInst);
             let targetKey = `${endY}_${endM}`;
 
             let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
@@ -2292,7 +2443,7 @@
             let endY = endYEl.value;
             let endM = endMEl.value;
             
-            let defaultClassFee = getActiveFeeForGrade(selectedGrade);
+            let defaultClassFee = getActiveFeeForGrade(selectedGrade, selectedInst);
             let targetKey = `${endY}_${endM}`;
 
             let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
@@ -2433,8 +2584,10 @@
         window.togglePayment = async function(id) {
             let yearEl = document.getElementById('pay-filter-year');
             let monthEl = document.getElementById('pay-filter-month');
-            let grade = students[id] ? students[id].grade : document.getElementById('pay-filter-grade').value;
-            let currentFee = getActiveFeeForGrade(grade);
+            let s = students[id];
+            let grade = s ? s.grade : document.getElementById('pay-filter-grade').value;
+            let inst = s ? s.inst : document.getElementById('pay-filter-inst').value;
+            let currentFee = getActiveFeeForGrade(grade, inst);
             let targetKey = `${yearEl.value}_${monthEl.value}`;
 
             if(!students[id].payments) students[id].payments = {};
@@ -2458,7 +2611,7 @@
             let startM = document.getElementById('start-month').value;
             let endY = document.getElementById('pay-filter-year').value;
             let endM = document.getElementById('pay-filter-month').value;
-            let defaultFee = getActiveFeeForGrade(selectedGrade);
+            let defaultFee = getActiveFeeForGrade(selectedGrade, selectedInst);
 
             let sortedIds = Object.keys(students).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
 
