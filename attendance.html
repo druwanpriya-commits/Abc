@@ -362,13 +362,16 @@
                 <button class="btn btn-pdf" style="margin-top:0;" onclick="exportGroupDailyAttendancePDF()">📄 ගෘප් දෛනික PDF</button>
                 <button class="btn btn-success" style="margin-top:0;" onclick="exportGroupAttendanceCSV()">📥 ගෘප් (.CSV)</button>
             </div>
-            <button class="btn btn-grid-pdf" style="margin-top:0; margin-bottom:10px;" onclick="exportGroupMonthlyBinaryGridPDF()">📊 ගෘප් මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
+            <button class="btn btn-grid-pdf" style="margin-top:0; margin-bottom:6px;" onclick="exportGroupMonthlyBinaryGridPDF()">📊 ගෘප් මාසික පැමිණීම් PDF (1 / 0 තනි කොළේ)</button>
+            <button id="grp-toggle-att-btn" class="btn btn-secondary" style="margin-top:0; margin-bottom:8px;" onclick="toggleGroupAttendanceList()">🙈 ගෘප් පැමිණීම් ලැයිස්තුව වසන්න</button>
 
-            <div class="table-responsive">
-                <table>
-                    <thead><tr><th style="width:36%">නම</th><th style="width:20%">වේලාව</th><th style="width:44%">පණිවිඩය / ඉවත්</th></tr></thead>
-                    <tbody id="grp-attendance-table"></tbody>
-                </table>
+            <div id="grp-attendance-table-wrapper" style="display: block;">
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th style="width:36%">නම</th><th style="width:20%">වේලාව</th><th style="width:44%">පණිවිඩය / ඉවත්</th></tr></thead>
+                        <tbody id="grp-attendance-table"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -1728,7 +1731,24 @@
             await apiCall({ sheet: 'group_attendance', action: 'delete', id: studentId, date: dateVal });
         }
 
+        let showGroupAttendanceListFlag = true;
+
+        window.toggleGroupAttendanceList = function() {
+            showGroupAttendanceListFlag = !showGroupAttendanceListFlag;
+            let wrapper = document.getElementById('grp-attendance-table-wrapper');
+            let btn = document.getElementById('grp-toggle-att-btn');
+            if (wrapper) wrapper.style.display = showGroupAttendanceListFlag ? 'block' : 'none';
+            if (btn) {
+                btn.innerText = showGroupAttendanceListFlag
+                    ? '🙈 ගෘප් පැමිණීම් ලැයිස්තුව වසන්න'
+                    : '📋 ගෘප් පැමිණීම් ලැයිස්තුව පෙන්වන්න';
+            }
+            if (showGroupAttendanceListFlag) renderGroupAttendanceTable();
+        }
+
         window.renderGroupAttendanceTable = function() {
+            let wrapper = document.getElementById('grp-attendance-table-wrapper');
+            if (wrapper && wrapper.style.display === 'none') return;
             let instEl = document.getElementById('grp-filter-inst');
             let gradeEl = document.getElementById('grp-filter-grade');
             let tbody = document.getElementById('grp-attendance-table');
