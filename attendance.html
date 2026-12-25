@@ -548,7 +548,16 @@
 
     <script>
         const API_URL = "https://script.google.com/macros/s/AKfycbxGJHehaLD5Y4xkwMvkkSDw_1Oh8SbJpBLv7CtYenGcqpP55n3yTIP2Z-PQ9Ci9W1FfDw/exec";
-        const CACHE_KEY = "app_fast_cache_v1";
+        const CACHE_KEY = "app_fast_cache_v2_fixed";
+
+        function cleanStr(v) {
+            return (v === undefined || v === null) ? "" : String(v).trim();
+        }
+
+        function resolveStudentName(obj, fallbackId = "") {
+            if (!obj) return cleanStr(fallbackId);
+            return cleanStr(obj.name || obj.Name || obj.student_name || obj.studentName || obj.full_name || "") || cleanStr(fallbackId);
+        }
 
         let institutes = ["විමංසා", "නැණස"];
         let groupInstitutes = ["Group Class 1", "Group Class 2"];
@@ -1034,28 +1043,28 @@
 
         function parseStudentsArray(stdData) {
             let mapObj = {};
-            if (stdData) {
+            if (Array.isArray(stdData)) {
                 stdData.forEach(s => {
-                    let stdId = s.id || s.ID;
+                    let stdId = cleanStr(s.id || s.ID || s.student_id || s.studentId);
                     if (stdId) {
                         let paymentsObj = {};
                         if (s.payments) {
                             try {
                                 paymentsObj = typeof s.payments === 'object' ? s.payments : JSON.parse(s.payments);
                             } catch(e) {
-                                let pVal = String(s.payments).trim().toLowerCase();
+                                let pVal = cleanStr(s.payments).toLowerCase();
                                 if (pVal === "true" || pVal === "ගෙවා ඇත") {
                                     paymentsObj[`${currentYearVal}_${currentMonthVal}`] = true;
                                 }
                             }
                         }
-                        mapObj[String(stdId)] = {
-                            name: s.name || '',
-                            phone: s.phone || '',
-                            grade: s.grade || '',
-                            inst: s.inst || s.institute || '',
+                        mapObj[stdId] = {
+                            name: resolveStudentName(s, stdId),
+                            phone: cleanStr(s.phone || s.Phone),
+                            grade: cleanStr(s.grade || s.Grade),
+                            inst: cleanStr(s.inst || s.institute || s.Institute),
                             payments: paymentsObj,
-                            cardType: s.cardType || 'Normal'
+                            cardType: cleanStr(s.cardType || s.card_type || 'Normal') || 'Normal'
                         };
                     }
                 });
@@ -1064,21 +1073,20 @@
         }
 
         function parseAttendanceArray(attData, studentMap) {
-            if (!attData) return [];
+            if (!Array.isArray(attData)) return [];
             return attData.map(a => {
-                let rawInst = a.inst || a.institute || '';
-                let rawGrade = a.grade || '';
-                let rawId = String(a.id || a.ID || '').trim();
-                if ((!rawInst || !rawGrade) && rawId && studentMap[rawId]) {
-                    if (!rawInst) rawInst = studentMap[rawId].inst || '';
-                    if (!rawGrade) rawGrade = studentMap[rawId].grade || '';
-                }
+                let rawId = cleanStr(a.id || a.ID || a.student_id || a.studentId);
+                let stdObj = (rawId && studentMap) ? studentMap[rawId] : null;
+                let rawInst = cleanStr(a.inst || a.institute || a.Institute) || (stdObj ? cleanStr(stdObj.inst) : '');
+                let rawGrade = cleanStr(a.grade || a.Grade) || (stdObj ? cleanStr(stdObj.grade) : '');
+                let rawName = cleanStr(a.name || a.Name || a.student_name || a.studentName) || (stdObj ? resolveStudentName(stdObj, rawId) : rawId);
+                let rawPhone = cleanStr(a.phone || a.Phone) || (stdObj ? cleanStr(stdObj.phone) : '');
                 return {
                     id: rawId,
-                    name: a.name || (rawId && studentMap[rawId] ? studentMap[rawId].name : ''),
-                    phone: a.phone || (rawId && studentMap[rawId] ? studentMap[rawId].phone : ''),
+                    name: rawName,
+                    phone: rawPhone,
                     time: formatTimeDisplay(a.time || ''),
-                    date: a.date || a.attendance || '',
+                    date: cleanStr(a.date || a.attendance),
                     grade: rawGrade,
                     inst: rawInst
                 };
@@ -1398,41 +1406,43 @@
             let time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
             if (std) {
-                let alreadyMarked = attendance.some(a => a.id === cleanId && isSameDay(a.date, isoDate));
+                let stdName = resolveStudentName(std, cleanId);
+                let alreadyMarked = attendance.some(a => cleanStr(a.id) === cleanId && isSameDay(a.date, isoDate));
                 if (!alreadyMarked) {
                     let dateInputEl = document.getElementById('filter-att-date');
                     if (dateInputEl) dateInputEl.value = isoDate;
 
-                    attendance.push({ id: cleanId, name: std.name, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst });
+                    attendance.push({ id: cleanId, name: stdName, phone: std.phone, time, date: isoDate, grade: std.grade, inst: std.inst });
                     updateCache({ att: attendance });
                     renderTable();
                     renderPaymentList();
 
-                    await apiCall({ sheet: 'attendance', action: 'add', row: [cleanId, std.name, std.grade, std.inst, isoDate, time] });
-                    if (statusBox) statusBox.innerHTML = `✅ <b style="color:var(--accent);">${std.name}</b> (${std.inst} - ${std.grade}) පැමිණියා! (${time})`;
+                    await apiCall({ sheet: 'attendance', action: 'add', row: [cleanId, stdName, std.grade, std.inst, isoDate, time] });
+                    if (statusBox) statusBox.innerHTML = `✅ <b style="color:var(--accent);">${stdName}</b> (${std.inst} - ${std.grade}) පැමිණියා! (${time})`;
                 } else {
-                    if (statusBox) statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${std.name}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
+                    if (statusBox) statusBox.innerHTML = `⚠️ <b style="color:var(--warning);">${stdName}</b> දැනටමත් පැමිණීම සටහන් කර ඇත!`;
                 }
                 return;
             }
 
             if (grpStd) {
-                let alreadyGrpMarked = groupAttendance.some(a => a.id === cleanId && isSameDay(a.date, isoDate));
+                let grpName = resolveStudentName(grpStd, cleanId);
+                let alreadyGrpMarked = groupAttendance.some(a => cleanStr(a.id) === cleanId && isSameDay(a.date, isoDate));
                 if (!alreadyGrpMarked) {
                     let grpDateEl = document.getElementById('grp-filter-date');
                     if (grpDateEl) grpDateEl.value = isoDate;
 
-                    groupAttendance.push({ id: cleanId, name: grpStd.name, phone: grpStd.phone, time, date: isoDate, grade: grpStd.grade, inst: grpStd.inst });
+                    groupAttendance.push({ id: cleanId, name: grpName, phone: grpStd.phone, time, date: isoDate, grade: grpStd.grade, inst: grpStd.inst });
                     updateCache({ grpAtt: groupAttendance });
                     renderGroupAttendanceTable();
                     renderGroupPaymentList();
 
-                    await apiCall({ sheet: 'group_attendance', action: 'add', row: [cleanId, grpStd.name, grpStd.grade, grpStd.inst, isoDate, time] });
-                    let msg = `✅ <b style="color:var(--accent);">${grpStd.name}</b> [Group: ${grpStd.inst} - ${grpStd.grade}] පැමිණියා! (${time})`;
+                    await apiCall({ sheet: 'group_attendance', action: 'add', row: [cleanId, grpName, grpStd.grade, grpStd.inst, isoDate, time] });
+                    let msg = `✅ <b style="color:var(--accent);">${grpName}</b> [Group: ${grpStd.inst} - ${grpStd.grade}] පැමිණියා! (${time})`;
                     if (statusBox) statusBox.innerHTML = msg;
                     if (grpStatusBox) { grpStatusBox.style.display = 'block'; grpStatusBox.innerHTML = msg; }
                 } else {
-                    let warnMsg = `⚠️ <b style="color:var(--warning);">${grpStd.name}</b> [Group] දැනටමත් සටහන් කර ඇත!`;
+                    let warnMsg = `⚠️ <b style="color:var(--warning);">${grpName}</b> [Group] දැනටමත් සටහන් කර ඇත!`;
                     if (statusBox) statusBox.innerHTML = warnMsg;
                     if (grpStatusBox) { grpStatusBox.style.display = 'block'; grpStatusBox.innerHTML = warnMsg; }
                 }
@@ -1597,17 +1607,20 @@
             if (!resDiv) return;
             resDiv.innerHTML = '';
             if (!query) return;
+            let html = '';
             Object.keys(groupStudents).forEach(id => {
                 let s = groupStudents[id];
-                if (id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query)) {
-                    resDiv.innerHTML += `
+                let sName = resolveStudentName(s, id);
+                if (cleanStr(id).toLowerCase().includes(query) || sName.toLowerCase().includes(query)) {
+                    html += `
                         <div style="background:#1e293b; padding:8px; margin-top:4px; border-radius:4px; display:flex; justify-content:space-between; align-items:center; border:1px solid #475569;">
-                            <div><b>${s.name}</b> (${id}) - <small>${s.inst} | ${s.grade}</small></div>
+                            <div><b>${sName}</b> (${id}) - <small>${s.inst} | ${s.grade}</small></div>
                             <button class="btn btn-success" style="width:auto; padding:4px 8px; margin:0;" onclick="manualGroupMark('${id}')">මාක් කරන්න</button>
                         </div>
                     `;
                 }
             });
+            resDiv.innerHTML = html || `<div style="color:#94a3b8; font-size:12px; padding:6px;">ගැළපෙන ගෘප් ළමයෙක් හමු නොවීය.</div>`;
         }
 
         window.manualGroupMark = function(id) {
