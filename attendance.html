@@ -493,11 +493,14 @@
                         <option value="9 වසර">9 වසර</option><option value="10 වසර">10 වසර</option><option value="11 වසර">11 වසර</option>
                     </select>
                 </div>
-                <div class="table-responsive">
-                    <table>
-                        <thead><tr><th style="width:20%">ID</th><th style="width:40%">නම</th><th style="width:40%">ක්‍රියාමාර්ග</th></tr></thead>
-                        <tbody id="grp-student-list-table"></tbody>
-                    </table>
+                <button id="grp-toggle-std-btn" class="btn btn-secondary" onclick="toggleGroupStudentList()">📋 ගෘප් ළමුන් ලැයිස්තුව පෙන්වන්න</button>
+                <div id="grp-student-table-wrapper" style="display: none;">
+                    <div class="table-responsive">
+                        <table>
+                            <thead><tr><th style="width:20%">ID</th><th style="width:40%">නම</th><th style="width:40%">ක්‍රියාමාර්ග</th></tr></thead>
+                            <tbody id="grp-student-list-table"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1622,7 +1625,24 @@
             await apiCall({ sheet: 'group_students', action: 'delete', id: id });
         }
 
+        let showGroupStudentListFlag = false;
+
+        window.toggleGroupStudentList = function() {
+            showGroupStudentListFlag = !showGroupStudentListFlag;
+            let wrapper = document.getElementById('grp-student-table-wrapper');
+            let btn = document.getElementById('grp-toggle-std-btn');
+            if (wrapper) wrapper.style.display = showGroupStudentListFlag ? 'block' : 'none';
+            if (btn) {
+                btn.innerText = showGroupStudentListFlag
+                    ? '🙈 ගෘප් ළමුන් ලැයිස්තුව වසන්න'
+                    : '📋 ගෘප් ළමුන් ලැයිස්තුව පෙන්වන්න';
+            }
+            if (showGroupStudentListFlag) renderGroupStudentList();
+        }
+
         window.renderGroupStudentList = function() {
+            let wrapper = document.getElementById('grp-student-table-wrapper');
+            if (!wrapper || wrapper.style.display === 'none') return;
             let tbody = document.getElementById('grp-student-list-table');
             if (!tbody) return;
             tbody.innerHTML = '';
