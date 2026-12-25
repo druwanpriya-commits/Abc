@@ -436,14 +436,17 @@
                 <div class="dash-card"><h4>ගෘප් ආදායම</h4><div id="grp-dash-revenue" class="dash-num" style="color: var(--warning);">Rs. 0</div></div>
             </div>
 
+            <button id="grp-toggle-pay-btn" class="btn btn-secondary" style="margin-top:6px;" onclick="toggleGroupPaymentList()">🙈 ගෘප් ගෙවීම් ලැයිස්තුව වසන්න</button>
             <button class="btn btn-pdf" onclick="exportGroupMonthlyPDF()">📄 ගෘප් මාසික PDF වාර්තාව</button>
 
-            <input type="text" id="grp-pay-search" placeholder="🔍 ගෘප් ළමයාගේ නම හෝ ID එක..." onkeyup="renderGroupPaymentList()">
-            <div class="table-responsive">
-                <table>
-                    <thead><tr><th style="width:42%">නම / විස්තරය</th><th style="width:24%">තත්ත්වය</th><th style="width:34%">ගෙවීම් / මැසේජ්</th></tr></thead>
-                    <tbody id="grp-payment-table"></tbody>
-                </table>
+            <div id="grp-payment-table-wrapper" style="display: block; margin-top: 8px;">
+                <input type="text" id="grp-pay-search" placeholder="🔍 ගෘප් ළමයාගේ නම හෝ ID එක..." onkeyup="renderGroupPaymentList()">
+                <div class="table-responsive">
+                    <table>
+                        <thead><tr><th style="width:42%">නම / විස්තරය</th><th style="width:24%">තත්ත්වය</th><th style="width:34%">ගෙවීම් / මැසේජ්</th></tr></thead>
+                        <tbody id="grp-payment-table"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -1792,6 +1795,21 @@
             });
         }
 
+        let showGroupPaymentListFlag = true;
+
+        window.toggleGroupPaymentList = function() {
+            showGroupPaymentListFlag = !showGroupPaymentListFlag;
+            let wrapper = document.getElementById('grp-payment-table-wrapper');
+            let btn = document.getElementById('grp-toggle-pay-btn');
+            if (wrapper) wrapper.style.display = showGroupPaymentListFlag ? 'block' : 'none';
+            if (btn) {
+                btn.innerText = showGroupPaymentListFlag
+                    ? '🙈 ගෘප් ගෙවීම් ලැයිස්තුව වසන්න'
+                    : '📋 ගෘප් ගෙවීම් ලැයිස්තුව පෙන්වන්න';
+            }
+            if (showGroupPaymentListFlag) renderGroupPaymentList();
+        }
+
         window.renderGroupPaymentList = function() {
             let instEl = document.getElementById('grp-pay-inst');
             let gradeEl = document.getElementById('grp-pay-grade');
@@ -1832,6 +1850,9 @@
             document.getElementById('grp-dash-paid').innerText = paidCount;
             document.getElementById('grp-dash-unpaid').innerText = unpaidCount;
             document.getElementById('grp-dash-revenue').innerText = "Rs. " + totalRevenue.toLocaleString();
+
+            let wrapper = document.getElementById('grp-payment-table-wrapper');
+            if (wrapper && wrapper.style.display === 'none') return;
 
             let query = (document.getElementById('grp-pay-search').value || '').toLowerCase().trim();
             tbody.innerHTML = '';
